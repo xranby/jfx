@@ -327,26 +327,40 @@ JNIEXPORT jint JNICALL Java_com_sun_prism_es2_CurveText_nOutline(JNIEnv* env, jc
             area += 2.0 / 3 * ((double(cx) - x) * (double(y1) - y) - (double(x1) - x) * (double(cy) - y)) ;
             edge(x1, y1);
         };
-        bool open = false;
+        // A contour, and whether each of its points is on it. Fonts have some of a point or two, that show nothing.
+        struct Corner { float x, y; bool on; };
+        std::vector<Corner> contour;
         auto close = [&] {
-            if (!open) return;
             edge(startx, starty);
-            shape.closePath();
-            open = false;
+            if (contour.size() > 1 && contour.back().on && contour.back().x == startx && contour.back().y == starty) contour.pop_back();
+            if (contour.size() >= 3) {
+                shape.moveTo(contour[0].x, contour[0].y, 0);
+                for (size_t k = 1; k < contour.size(); ++k) {
+                    const Corner& c1 = contour[k];
+                    if (c1.on) {
+                        shape.lineTo(c1.x, c1.y, 0);
+                    } else {
+                        const Corner c2 = k + 1 < contour.size() ? contour[k + 1] : contour[0];
+                        shape.quadTo(c1.x, c1.y, 0, c2.x, c2.y, 0);
+                        ++k;
+                    }
+                }
+                shape.closePath();
+            }
+            contour.clear();
         };
         for (jbyte s : segments) switch (s) {
             case 0:
                 close();
                 startx = x = p[0], starty = y = p[1], p += 2;
-                shape.moveTo(x, y, 0);
-                open = true;
+                contour.push_back({x, y, true});
                 break;
             case 1:
-                if (p[0] != x || p[1] != y) shape.lineTo(p[0], p[1], 0), edge(p[0], p[1]);
+                if (p[0] != x || p[1] != y) contour.push_back({p[0], p[1], true}), edge(p[0], p[1]);
                 p += 2;
                 break;
             case 2:
-                shape.quadTo(p[0], p[1], 0, p[2], p[3], 0);
+                contour.push_back({p[0], p[1], false}), contour.push_back({p[2], p[3], true});
                 quad(p[0], p[1], p[2], p[3]);
                 p += 4;
                 break;
@@ -370,7 +384,7 @@ JNIEXPORT jint JNICALL Java_com_sun_prism_es2_CurveText_nOutline(JNIEnv* env, jc
                     // The control point that fits both ends' slopes best.
                     const float cx = (ax + bx) / 2 + h * (slope(x0, p[0], p[2], p[4], t0) - slope(x0, p[0], p[2], p[4], t1)) / 4,
                                 cy = (ay + by) / 2 + h * (slope(y0, p[1], p[3], p[5], t0) - slope(y0, p[1], p[3], p[5], t1)) / 4;
-                    shape.quadTo(cx, cy, 0, bx, by, 0);
+                    contour.push_back({cx, cy, false}), contour.push_back({bx, by, true});
                     quad(cx, cy, bx, by);
                 }
                 p += 6;

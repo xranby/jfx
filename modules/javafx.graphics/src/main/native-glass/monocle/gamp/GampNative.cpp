@@ -40,16 +40,20 @@ using namespace gamp::render::gl;
 namespace {
 
 // As in GampNative.java.
-enum : jint { MOUSE_MOVE = 1, MOUSE_PRESS, MOUSE_RELEASE, WHEEL, KEY_PRESS, KEY_RELEASE, CLOSED, FOCUS, TOUCH_DOWN, TOUCH_MOVE, TOUCH_UP, TYPED };
+enum : jint { MOUSE_MOVE = 1, MOUSE_PRESS, MOUSE_RELEASE, WHEEL, KEY_PRESS, KEY_RELEASE, CLOSED, FOCUS, TOUCH_DOWN, TOUCH_MOVE, TOUCH_UP, TYPED, RESIZED };
 struct Event { jint type, a, b, c; };
 
 std::deque<Event> events;  // only the thread of the window uses it
 WindowSRef window;
 GLContextSRef context;
 
+SDL_Window* sdl_window() {
+    return window && window->isValid() ? reinterpret_cast<SDL_Window*>(window->windowHandle()) : nullptr;
+}
+
 void add(jint type, jint a = 0, jint b = 0, jint c = 0) {
-    // Of moves in a row the last tells all.
-    if (type == MOUSE_MOVE && !events.empty() && events.back().type == type) events.pop_back();
+    // Of moves in a row the last tells all, and of sizes.
+    if ((type == MOUSE_MOVE || type == RESIZED) && !events.empty() && events.back().type == type) events.pop_back();
     events.push_back({type, a, b, c});
 }
 
@@ -81,7 +85,8 @@ class Win : public WindowListener {
     void windowFocusChanged(WindowEvent&, bool focused) override { add(FOCUS, focused); }
 };
 
-// Two things gamp has no events for yet: fingers, and the text that keys give with the layout of the user.
+// What gamp has no events for yet: fingers, the text that keys give with the layout of the user, and
+// a size that the program itself gave the window.
 int others(void*, SDL_Event* e) {
     switch (e->type) {
         case SDL_FINGERDOWN: case SDL_FINGERMOTION: case SDL_FINGERUP:
@@ -89,6 +94,14 @@ int others(void*, SDL_Event* e) {
                 const jau::math::Vec2i size = window->surfaceSize();
                 add(e->type == SDL_FINGERDOWN ? TOUCH_DOWN : e->type == SDL_FINGERUP ? TOUCH_UP : TOUCH_MOVE,
                     jint(e->tfinger.x * float(size.x)), jint(e->tfinger.y * float(size.y)), jint(e->tfinger.fingerId & 0x7fffffff));
+            }
+            break;
+        case SDL_WINDOWEVENT:
+            if (e->window.event == SDL_WINDOWEVENT_SIZE_CHANGED && sdl_window() && e->window.windowID == SDL_GetWindowID(sdl_window())) {
+                int width, height;
+                SDL_GL_GetDrawableSize(sdl_window(), &width, &height);
+                window->setSurfaceSize({width, height});
+                add(RESIZED, width, height);
             }
             break;
         case SDL_TEXTINPUT:
@@ -133,8 +146,6 @@ JNIEXPORT jstring JNICALL Java_com_sun_glass_ui_monocle_GampNative_open(JNIEnv* 
     env->ReleaseStringUTFChars(jtitle, title);
     if (!window) return env->NewStringUTF(SDL_GetError());
     SDL_Window* const sdl = reinterpret_cast<SDL_Window*>(window->windowHandle());
-    // The screen of Monocle keeps its size.
-    SDL_SetWindowResizable(sdl, SDL_FALSE);
     if (fullscreen) SDL_SetWindowFullscreen(sdl, SDL_WINDOW_FULLSCREEN_DESKTOP);
     context = GLContext::create(window, GLProfile(GLProfile::GLES2), RenderContextFlags::none);
     if (!context) {
@@ -176,6 +187,40 @@ JNIEXPORT jint JNICALL Java_com_sun_glass_ui_monocle_GampNative_waitEvents(JNIEn
 
 JNIEXPORT void JNICALL Java_com_sun_glass_ui_monocle_GampNative_showCursor(JNIEnv*, jclass, jboolean visible) {
     SDL_ShowCursor(visible ? SDL_ENABLE : SDL_DISABLE);
+}
+
+JNIEXPORT void JNICALL Java_com_sun_glass_ui_monocle_GampNative_setSize(JNIEnv*, jclass, jint width, jint height) {
+    SDL_Window* const w = sdl_window();
+    int was_width, was_height;
+    if (!w) return;
+    SDL_GetWindowSize(w, &was_width, &was_height);
+    if (was_width == width && was_height == height) return;
+    SDL_SetWindowSize(w, width, height);
+    SDL_SetWindowPosition(w, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+}
+
+JNIEXPORT void JNICALL Java_com_sun_glass_ui_monocle_GampNative_setTitle(JNIEnv* env, jclass, jstring jtitle) {
+    if (!sdl_window() || !jtitle) return;
+    const char* title = env->GetStringUTFChars(jtitle, nullptr);
+    SDL_SetWindowTitle(sdl_window(), title);
+    env->ReleaseStringUTFChars(jtitle, title);
+}
+
+// As in GampNative.java.
+JNIEXPORT void JNICALL Java_com_sun_glass_ui_monocle_GampNative_setState(JNIEnv*, jclass, jint state) {
+    SDL_Window* const w = sdl_window();
+    if (!w) return;
+    switch (state) {
+        case 0:
+            SDL_SetWindowFullscreen(w, 0);
+            SDL_RestoreWindow(w);
+            break;
+        case 1: SDL_MaximizeWindow(w); break;
+        case 2: SDL_SetWindowFullscreen(w, SDL_WINDOW_FULLSCREEN_DESKTOP); break;
+        case 3: SDL_SetWindowResizable(w, SDL_FALSE); break;
+        case 4: SDL_SetWindowResizable(w, SDL_TRUE); break;
+        default: break;
+    }
 }
 
 JNIEXPORT void JNICALL Java_com_sun_glass_ui_monocle_GampNative_close(JNIEnv*, jclass) {

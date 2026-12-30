@@ -36,8 +36,10 @@ class GampInputDeviceRegistry extends InputDeviceRegistry {
     private final KeyState keys = new KeyState();
     private final TouchState touch = new TouchState();
     private boolean touched;
+    private final GampPlatform platform;
 
-    GampInputDeviceRegistry(GampEventThread events, RunnableProcessor processor) {
+    GampInputDeviceRegistry(GampPlatform platform, GampEventThread events, RunnableProcessor processor) {
+        this.platform = platform;
         KeyInput.getInstance().setTyping();
         processor.invokeLater(() -> {
             devices.add(new Device(false, false));
@@ -107,6 +109,7 @@ class GampInputDeviceRegistry extends InputDeviceRegistry {
                 }
                 input.setState(touch);
             }
+            case GampNative.RESIZED -> platform.resized(a, b);
             case GampNative.CLOSED -> {
                 for (Window window : Window.getWindowsClone()) {
                     if (window instanceof MonocleWindow w) w.notifyClose();

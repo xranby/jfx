@@ -131,6 +131,15 @@ final class MonocleWindow extends Window {
         height = Math.max(height, minH);
 
         notifyResizeAndMove(x, y, width, height);
+        platform().windowSized(this, width, height);
+    }
+
+    private static NativePlatform platform() {
+        return NativePlatformFactory.getNativePlatform();
+    }
+
+    void setPlace(int x, int y, int width, int height) {
+        notifyResizeAndMove(x, y, width, height);
     }
 
     private void notifyResizeAndMove(int x, int y, int width, int height) {
@@ -138,7 +147,8 @@ final class MonocleWindow extends Window {
         boolean repaintView = false;
 
         if (getWidth() != width || getHeight() != height) {
-            notifyResize(WindowEvent.RESIZE, width, height);
+            // Any other event would say that it is not maximized any more.
+            notifyResize(state == STATE_MAXIMIZED ? WindowEvent.MAXIMIZE : WindowEvent.RESIZE, width, height);
             if (view != null) {
                 view.notifyResize(width, height);
                 repaintView = true;
@@ -257,12 +267,16 @@ final class MonocleWindow extends Window {
                 height = screen.getHeight();
             }
             state = STATE_MAXIMIZED;
+            notifyResize(WindowEvent.MAXIMIZE, getWidth(), getHeight());
+            if (platform().windowState(this, GampNative.MAXIMIZED)) return true;
         } else if (!maximize && wasMaximized) {
             x = cachedX;
             y = cachedY;
             width = cachedW;
             height = cachedH;
             state = STATE_NORMAL;
+            notifyResize(WindowEvent.RESTORE, getWidth(), getHeight());
+            if (platform().windowState(this, GampNative.NORMAL)) return true;
         }
         notifyResizeAndMove(x, y, width, height);
         return true;
@@ -295,6 +309,7 @@ final class MonocleWindow extends Window {
                 view.notifyView(ViewEvent.FULLSCREEN_ENTER);
             }
             state = STATE_FULLSCREEN;
+            platform().windowState(this, GampNative.FULLSCREEN);
         } else {
             x = cachedX;
             y = cachedY;
@@ -305,15 +320,24 @@ final class MonocleWindow extends Window {
                 view.notifyView(ViewEvent.FULLSCREEN_EXIT);
             }
             state = STATE_NORMAL;
+            if (platform().windowState(this, GampNative.NORMAL)) return;
         }
         notifyResizeAndMove(x, y, width, height);
     }
 
     private float cachedAlpha = 1;
+    private boolean shown;
+
+    boolean isShown() {
+        return shown;
+    }
+
     @Override
     protected boolean _setVisible(long ptr, boolean visible) {
         if (visible) {
             setAlpha(cachedAlpha);
+            shown = true;
+            platform().windowShown(this);
         } else {
             cachedAlpha = getAlpha();
             setAlpha(0);
@@ -324,6 +348,7 @@ final class MonocleWindow extends Window {
 
     @Override
     protected boolean _setResizable(long ptr, boolean resizable){
+        platform().windowState(this, resizable ? GampNative.ANY_SIZE : GampNative.FIXED_SIZE);
         return true;
     }
 
@@ -337,6 +362,7 @@ final class MonocleWindow extends Window {
 
     @Override
     protected boolean _setTitle(long ptr, String title) {
+        platform().windowTitled(this, title);
         return true;
     }
 

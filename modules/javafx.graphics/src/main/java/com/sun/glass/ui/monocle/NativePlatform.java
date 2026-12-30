@@ -197,4 +197,14 @@ public abstract class NativePlatform {
         return cursor;
     }
 
+
+    // For a platform that is a window itself, of a desktop: what became of one of the application's.
+
+    void windowShown(MonocleWindow window) {}
+    void windowSized(MonocleWindow window, int width, int height) {}
+    void windowTitled(MonocleWindow window, String title) {}
+    /** One of GampNative's states. Returns whether the platform sees to the size that this gives. */
+    boolean windowState(MonocleWindow window, int state) {
+        return false;
+    }
 }

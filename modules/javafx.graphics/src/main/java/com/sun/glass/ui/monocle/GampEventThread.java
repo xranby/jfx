@@ -27,6 +27,9 @@ import java.util.concurrent.TimeUnit;
  * -Dgamp.geometry=WIDTHxHEIGHT is the size of the window, and
  * -Dgamp.fullscreen=true lets it cover the display. Without a desktop it
  * always does.
+ *
+ * On a desktop and without a geometry the window belongs to the application's first stage: it has
+ * its size and title, and the stage has the window's when the user changes that.
  */
 class GampEventThread extends Thread {
 
@@ -39,6 +42,7 @@ class GampEventThread extends Thread {
     private final int[] size = {0, 0};
     private volatile Listener listener;
     private volatile boolean closing;
+    private boolean follows;
     private volatile String failure;
 
     GampEventThread() {
@@ -75,6 +79,16 @@ class GampEventThread extends Thread {
         return size[1];
     }
 
+    void setScreenSize(int width, int height) {
+        size[0] = width;
+        size[1] = height;
+    }
+
+    /** Whether the window is the first stage's. */
+    boolean followsStage() {
+        return follows;
+    }
+
     void setListener(Listener listener) {
         this.listener = listener;
     }
@@ -88,6 +102,7 @@ class GampEventThread extends Thread {
     public void run() {
         boolean desktop = System.getenv("DISPLAY") != null || System.getenv("WAYLAND_DISPLAY") != null;
         String geometry = System.getProperty("gamp.geometry", desktop ? "1280x720" : "");
+        follows = desktop && System.getProperty("gamp.geometry") == null && !Boolean.getBoolean("gamp.fullscreen");
         try {
             if (!geometry.isEmpty()) {
                 String[] parts = geometry.split("x");

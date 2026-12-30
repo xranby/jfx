@@ -17,6 +17,9 @@
 
 package com.sun.glass.ui.monocle;
 
+import com.sun.glass.ui.Screen;
+import com.sun.glass.ui.Window;
+
 /**
  * Monocle on a window of gamp's. Monocle puts all of an application's windows
  * into that one, which is its screen.
@@ -31,7 +34,7 @@ class GampPlatform extends NativePlatform {
 
     @Override
     protected InputDeviceRegistry createInputDeviceRegistry() {
-        return new GampInputDeviceRegistry(events, getRunnableProcessor());
+        return new GampInputDeviceRegistry(this, events, getRunnableProcessor());
     }
 
     @Override
@@ -50,6 +53,67 @@ class GampPlatform extends NativePlatform {
             accScreen = new GampAcceleratedScreen();
         }
         return accScreen;
+    }
+
+    // The stage that the window is, if it is one's.
+    private MonocleWindow stage;
+
+    /** The one that has the window, or null. */
+    private boolean has(MonocleWindow window) {
+        if (stage == null && events.followsStage() && window.getOwner() == null && window.isShown()) stage = window;
+        return stage == window;
+    }
+
+    @Override
+    void windowShown(MonocleWindow window) {
+        if (!has(window)) return;
+        int width = window.getWidth(), height = window.getHeight();
+        String title = window.getTitle();
+        if (!title.isEmpty()) events.later(() -> GampNative.setTitle(title));
+        if (!window.isResizable()) events.later(() -> GampNative.setState(GampNative.FIXED_SIZE));
+        windowSized(window, width, height);
+    }
+
+    @Override
+    void windowSized(MonocleWindow window, int width, int height) {
+        if (!has(window) || width <= 0 || height <= 0) return;
+        if (width == events.getScreenWidth() && height == events.getScreenHeight()) {
+            window.setPlace(0, 0, width, height);
+        } else {
+            events.later(() -> GampNative.setSize(width, height));
+        }
+    }
+
+    @Override
+    void windowTitled(MonocleWindow window, String title) {
+        if (has(window)) events.later(() -> GampNative.setTitle(title));
+    }
+
+    @Override
+    boolean windowState(MonocleWindow window, int state) {
+        if (!has(window)) return false;
+        events.later(() -> GampNative.setState(state));
+        return true;
+    }
+
+    /** The user, or the desktop, changed the window's size. */
+    void resized(int width, int height) {
+        int oldWidth = events.getScreenWidth(), oldHeight = events.getScreenHeight();
+        if ((width == oldWidth && height == oldHeight && stage == null) || width <= 0 || height <= 0) return;
+        events.setScreenSize(width, height);
+        Screen.notifySettingsChanged();
+        for (Window w : Window.getWindowsClone()) {
+            if (!(w instanceof MonocleWindow window)) continue;
+            boolean all = window.getX() <= 0 && window.getY() <= 0
+                    && window.getWidth() >= oldWidth && window.getHeight() >= oldHeight;
+            if (window == stage || all) {
+                window.setPlace(0, 0, width, height);
+            } else if (window.getOwner() == null) {
+                // In the middle still, if it was.
+                window.setPlace(Math.max(0, window.getX() + (width - oldWidth) / 2),
+                                Math.max(0, window.getY() + (height - oldHeight) / 2), window.getWidth(), window.getHeight());
+            }
+        }
     }
 
     @Override

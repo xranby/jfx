@@ -63,6 +63,7 @@ public final class MonocleApplication extends Application {
     /** A running count of the numbers of devices with each device capability */
     private int[] deviceFlags = new int[DEVICE_MAX + 1];
     private Thread shutdownHookThread;
+    private boolean mousePlaced;
     private Runnable renderEndNotifier = () -> platform.getScreen().swapBuffers();
 
     MonocleApplication() {
@@ -227,7 +228,8 @@ public final class MonocleApplication extends Application {
                     1.f, 1.f, ns.getScale(), ns.getScale());
             answer[cnt] = screen;
             // The first screen is the primaryscreen, we set the cursor to that one.
-            if (cnt == 0) {
+            if (cnt == 0 && !mousePlaced) {
+                mousePlaced = true;
                 // Move the cursor to the middle of the screen
                 MouseState mouseState = new MouseState();
                 mouseState.setX(ns.getWidth() / 2);

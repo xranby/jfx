@@ -16,7 +16,7 @@ for step in $steps; do
     java)
         "$root/tools/ftlc/toolchain.sh" "$root/build/gamp/toolchain" >/dev/null
         sh ./gradlew --no-daemon -PCOMPILE_WEBKIT=false -PCOMPILE_MEDIA=false -PtoolchainDir="$root/build/gamp/toolchain" \
-            :base:classes :graphics:shadersClasses :graphics:ccDecoraNativeShaders :controls:classes :fxml:classes ;;
+            :base:classes :graphics:shadersClasses :controls:classes :fxml:classes ;;
     natives)
         "$here/natives.sh" x64
         "$here/natives.sh" arm64 ;;
@@ -27,6 +27,7 @@ for step in $steps; do
             set -- "$@" -C "$dir" com -C "$dir" javafx
         done
         "${JDK_HOME:+$JDK_HOME/bin/}jar" cf build/gamp/javafx-gamp.jar "$@" -C build/gamp Linux
+        "${JDK_HOME:+$JDK_HOME/bin/}javac" -cp build/gamp/javafx-gamp.jar -d build/gamp/test tools/gamp/test/*.java
         ls -l build/gamp/javafx-gamp.jar | awk '{ print $5, $NF }' ;;
     *) echo "build.sh: java, natives or jar, not $step"; exit 1 ;;
     esac

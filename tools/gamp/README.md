@@ -1,0 +1,51 @@
+# JavaFX on gamp
+
+JavaFX 25 with its window, GL ES context, mouse, keys and fingers from
+[gamp](https://github.com/xranby/gamp), which has them from SDL2, and with text drawn by gamp's
+resolution independent NURBS curves. The native libraries are compiled by ftlc, for x86-64 and arm64, on
+an x86-64 computer.
+
+## Build
+
+    FTLC=... FTLC_ARM64=... JAVA_HOME=(a JDK 21 to 24, for Gradle) JDK_HOME=(JDK 25) tools/gamp/build.sh
+
+makes `build/gamp/javafx-gamp.jar`, with the libraries of both in it. gamp is expected in `~/gamp`, or `$GAMP`,
+built by its `release-ftlc` and `release-ftlc-arm64` presets.
+
+After a change to native code: `build.sh natives jar`, some seconds. After one to a few Java files:
+`java.sh FILE.java... && build.sh jar`, some seconds too. `build.sh java` is what does all of Java, with Gradle.
+
+## Use
+
+    java --enable-native-access=ALL-UNNAMED -cp javafx-gamp.jar:app.jar app.Main
+
+The class with `main` must not extend `Application` itself, for Java then wants JavaFX as a module: see
+`test/Main.java`.
+
+On a desktop it is a window that belongs to the application's first stage: it has the stage's size and title, and
+the stage follows when it is resized, maximized or made full screen. With `gamp.geometry` it is a screen of that
+size instead, as an embedded computer has. Without a desktop (no `DISPLAY` or `WAYLAND_DISPLAY`) it is the whole display, by KMS and
+GBM. All windows of the application are inside, as this is JavaFX's Monocle.
+
+A Raspberry Pi with 64-bit Debian 13 needs these packages beside Java 25:
+
+    libsdl2-2.0-0 libgles2 libegl1 libgbm1 libgl1-mesa-dri libfreetype6 libpangoft2-1.0-0 fontconfig
+
+| property                | what for                                                                      |
+|-------------------------|-------------------------------------------------------------------------------|
+| `glass.platform`        | `gamp` is the default on Linux; `gtk` is JavaFX's own, if it was built too    |
+| `gamp.geometry`         | a screen of that size, such as `800x480`, and not the first stage's window     |
+| `gamp.fullscreen`       | `true` covers the display on a desktop                                        |
+| `gamp.title`            | of the window                                                                 |
+| `gamp.dpi`, `gamp.scale`| 96 and 1: what JavaFX is told of the display                                  |
+| `gamp.text`             | `false` for text by FreeType's bitmaps                                        |
+| `gamp.text.samples`     | `2` for less work for the GPU while much text moves, and edges less smooth    |
+| `gamp.text.verbose`     | tells how each glyph is drawn                                                 |
+| `prism.lcdtext`         | is `false` here                                                               |
+| `prism.maxvram`         | is `128m` on arm64                                                            |
+
+## Test
+
+    java -cp build/gamp/javafx-gamp.jar:build/gamp/test Main Hello      # or Input, Zoom, Glyphs
+
+`SDL_VIDEODRIVER=offscreen` does without a window, and `-Dshot=FILE` has Hello write a picture and end.
