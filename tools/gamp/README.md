@@ -63,4 +63,7 @@ root and the group `input`. Control-Alt-Backspace ends the application, as Contr
 
     java -cp build/gamp/javafx-gamp.jar:build/gamp/test Main Hello      # or Input, Zoom, Glyphs
 
+`NewYear` is a greeting for 2027, with a tour that `H` starts: text and curves to play with, and a formula to type in that ftlc
+compiles and Java calls. ftlc is found by `-Dftlc=FILE`, the environment variable `FTLC`, or on the `PATH`.
+
 `SDL_VIDEODRIVER=offscreen` does without a window, and `-Dshot=FILE` has Hello write a picture and end.
