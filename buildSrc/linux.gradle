@@ -40,7 +40,8 @@ LINUX.compileSwing = true;
 LINUX.compileSWT = true;
 
 // Libraries end up in the lib/$OS_ARCH directory for Linux
-LINUX.libDest = "lib"
+// and a folder for the architecture, which NativeLibLoader looks in: applications can have several.
+LINUX.libDest = "lib/Linux/$OS_ARCH"
 
 // Lambda for naming the generated libs
 LINUX.library = { name -> return (IS_STATIC_BUILD ? "lib${name}.a" : "lib${name}.so") as String }
@@ -227,7 +228,7 @@ LINUX.glass.glassgtk3.ccFlags = IS_STATIC_BUILD ?
         ["-fno-threadsafe-statics", cppFlags, gtk3CCFlags].flatten() :
         [cppFlags, gtk3CCFlags, "-Werror"].flatten()
 LINUX.glass.glassgtk3.linker = linker
-LINUX.glass.glassgtk3.linkFlags = IS_STATIC_BUILD ? linkFlags : [linkFlags, gtk3LinkFlags].flatten()
+LINUX.glass.glassgtk3.linkFlags = IS_STATIC_BUILD ? linkFlags : [linkFlags, gtk3LinkFlags, "-lX11"].flatten()
 LINUX.glass.glassgtk3.lib = "glassgtk3"
 
 LINUX.decora = [:]
@@ -310,3 +311,6 @@ LINUX.webkit.compiler = compiler
 LINUX.webkit.linker = linker
 LINUX.webkit.ccFlags = commonFlags.flatten()
 LINUX.webkit.linkFlags = linkFlags.flatten()
+
+// Monocle, for gamp's platform: tools/gamp/natives.sh builds its libraries.
+LINUX.includeMonocle = true

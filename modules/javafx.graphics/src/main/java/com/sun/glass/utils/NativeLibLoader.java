@@ -111,6 +111,9 @@ public class NativeLibLoader {
 
     private static void loadLibraryInternal(String libraryName, List<String> dependencies, Class caller) {
         // The search order for native library loading is:
+        // - a folder for the system and architecture, such as Linux/aarch64:
+        //   in the working directory, beside this jar, or in it as resources.
+        //   One application can so have the libraries for several.
         // - try to load the native library from either ${java.home}
         //   (for jlinked javafx modules) or from the same folder as
         //   this jar (if using modular jars)
@@ -121,6 +124,10 @@ public class NativeLibLoader {
         // - the library is loaded via System#loadLibrary
         // - on iOS native library is staticly linked and detected from the
         //   existence of a JNI_OnLoad_libraryname funtion
+        if (loadLibraryForArchitecture(libraryName, dependencies, caller)) {
+            return;
+        }
+
         try {
             // FIXME: JIGSAW -- We should eventually remove this legacy path,
             // since it isn't applicable to Jigsaw.
@@ -184,6 +191,33 @@ public class NativeLibLoader {
         }
     }
 
+    private static String architectureFolder() {
+        return System.getProperty("os.name") + "/" + System.getProperty("os.arch") + "/";
+    }
+
+    private static boolean loadLibraryForArchitecture(String libraryName, List<String> dependencies, Class caller) {
+        String fileName = architectureFolder() + System.mapLibraryName(libraryName);
+        File besideJar = null;
+        try {
+            java.security.CodeSource source = NativeLibLoader.class.getProtectionDomain().getCodeSource();
+            if (source != null && "file".equals(source.getLocation().getProtocol())) {
+                besideJar = new File(new File(source.getLocation().toURI()).getParentFile(), fileName);
+            }
+        } catch (Exception ex) {
+            // Such as from a run-time image: there is no jar
+        }
+        for (File file : new File[] {new File(fileName).getAbsoluteFile(), besideJar}) {
+            if (file != null && file.exists()) {
+                System.load(file.getPath());
+                if (verbose) {
+                    System.err.println("Loaded " + file);
+                }
+                return true;
+            }
+        }
+        return installLibraryFromResource("/" + fileName, System.mapLibraryName(libraryName), dependencies, caller, true);
+    }
+
    /**
     * If there is a library with the platform-correct name at the
     * root of the resources in this jar, use that.
@@ -197,6 +231,11 @@ public class NativeLibLoader {
     * root of the resources in this jar, install it. If load is true, also load it.
     */
     private static boolean installLibraryFromResource(String libraryName, List<String> dependencies, Class caller, boolean load) {
+        String reallib = "/"+System.mapLibraryName(libraryName);
+        return installLibraryFromResource(reallib, libraryName, dependencies, caller, load);
+    }
+
+    private static boolean installLibraryFromResource(String reallib, String libraryName, List<String> dependencies, Class caller, boolean load) {
         try {
             // first preload dependencies
             if (dependencies != null) {
@@ -204,10 +243,9 @@ public class NativeLibLoader {
                     boolean hasdep = installLibraryFromResource(dep, null, caller, false);
                 }
             }
-            String reallib = "/"+System.mapLibraryName(libraryName);
             InputStream is = caller.getResourceAsStream(reallib);
             if (is != null) {
-                String fp = cacheLibrary(is, reallib, caller);
+                String fp = cacheLibrary(is, "/" + new File(reallib).getName(), caller);
                 if (load) {
                     System.load(fp);
                     if (verbose) {
