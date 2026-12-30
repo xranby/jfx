@@ -93,7 +93,7 @@ public class NewYear extends Application {
     void pace(double took) {
         // One that is hidden behind others gets its turn only once a second.
         if (System.getProperty("detail") != null || shot0 || took > .4 || time < 3) return;
-        slow = Math.max(0, slow + (took > .045 ? took : -took));
+        slow = Math.max(0, slow + (took > .036 ? took : -took));
         quick = took < .0185 ? quick + took : 0;
         Runtime m = Runtime.getRuntime();
         boolean full = m.maxMemory() - m.totalMemory() + m.freeMemory() < 40L << 20;
