@@ -34,7 +34,7 @@ The class with `main` must not extend `Application` itself, for Java then wants 
 On a desktop it is a window that belongs to the application's first stage: it has the stage's size and title, and
 the stage follows when it is resized, maximized or made full screen. With `gamp.geometry` it is a screen of that
 size instead, as an embedded computer has. Without a desktop (no `DISPLAY` or `WAYLAND_DISPLAY`) it is the whole display, by KMS and
-GBM. All windows of the application are inside, as this is JavaFX's Monocle.
+GBM: a stage that is to cover it needs `setFullScreen(true)` or its size. All windows of the application are inside, as this is JavaFX's Monocle.
 
 A Raspberry Pi with 64-bit Debian 13 needs these packages beside Java 25:
 
