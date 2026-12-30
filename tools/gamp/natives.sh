@@ -14,6 +14,7 @@ GAMP=${GAMP:-$HOME/gamp}
 root=$(cd "$(dirname "$0")/../.." && pwd)
 target=${1:?x64 or arm64}; shift
 sys=${FTLC_SYSROOT:-}
+host=${HOST_ARCH:-$(uname -m)}
 cross=$GAMP/ftlc/build/cross/arm64
 case $target in
     x64)   ftlc=${FTLC:-$GAMP/ftlc/build/bin/ftlc}; arch=amd64; dist=$GAMP/dist/release-ftlc-linux-amd64-gcc
@@ -22,11 +23,16 @@ case $target in
            libs="-L$root/build/gamp/stubs-arm64 -L$cross/lib" ;;
     *)     echo "natives.sh: x64 or arm64, not $target"; exit 1 ;;
 esac
+# On the Raspberry Pi itself: its own compiler and libraries.
+if [ $target = arm64 ] && [ $host = aarch64 ]; then
+    ftlc=${FTLC:-$GAMP/ftlc/build/bin/ftlc}
+    libs="-L$sys/usr/lib/aarch64-linux-gnu"
+fi
 out=$root/build/gamp/Linux/$arch
 mkdir -p "$out" "$root/build/gamp/log"
 
 deps="freetype pangoft2-1.0 pango-1.0 fontconfig gobject-2.0 glib-2.0"
-if [ $target = arm64 ]; then
+if [ $target = arm64 ] && [ $host != aarch64 ]; then
     # Only the names in a library matter for linking with it. Those of this machine have the same ones.
     stubs=$root/build/gamp/stubs-arm64
     mkdir -p "$stubs"
@@ -45,13 +51,13 @@ fi
 g=$root/modules/javafx.graphics; n=$g/src/main; b=$g/build
 jdk=${JDK_HOME:-${JAVA_HOME:?or JDK_HOME, for jni.h}}
 common="-O2 -w -shared -fvisibility=hidden -DLINUX -DLINUX_ARCH_$arch -D_GNU_SOURCE -I$root/tools/ftlc/include -I$b/gensrc/headers/javafx.graphics
-        -I$jdk/include -I$jdk/include/linux -idirafter $sys/usr/include -idirafter /usr/include -idirafter /usr/include/x86_64-linux-gnu"
+        -I$jdk/include -I$jdk/include/linux -idirafter $sys/usr/include -idirafter /usr/include -idirafter $sys/usr/include/$host-linux-gnu -idirafter /usr/include/$host-linux-gnu"
 if command -v pkg-config >/dev/null; then fonts=$(pkg-config --cflags freetype2 pangoft2); else fonts=; fi
 
 library() {
     case $1 in
         glass_monocle_gamp) echo "-std=c++23 -fexceptions $(find $n/native-glass/monocle/gamp -name '*.cpp')
-            -I$GAMP/include -I$GAMP/jaulib/include $dist/lib/libgamp_gl.a $dist/lib/libglutess2.a -lSDL2 -lGLESv2" ;;
+            -I$GAMP/include -I$GAMP/jaulib/include -idirafter $sys/usr/include/SDL2 -idirafter /usr/include/SDL2 $dist/lib/libgamp_gl.a $dist/lib/libglutess2.a -lSDL2 -lGLESv2" ;;
         prism_es2_monocle)  echo "-DIS_EGLFB $(echo $n/native-prism-es2/*.c $n/native-prism-es2/monocle/*.c)
             -I$n/native-prism-es2 -I$n/native-prism-es2/monocle -lGLESv2" ;;
         prism_common)       echo "$(echo $n/native-prism/*.c)" ;;
