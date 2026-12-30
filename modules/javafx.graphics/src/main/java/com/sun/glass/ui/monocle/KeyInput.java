@@ -40,6 +40,23 @@ class KeyInput {
     private boolean numLock = false;
     private boolean capsLock = false;
     private char[] NO_CHAR = { };
+    /** Whether characters come by typed(), and not from the keys as on a US keyboard. */
+    private boolean typing;
+    private int lastKey;
+
+    /** A character that the user typed, with whatever layout. */
+    void typed(char c) {
+        typing = true;
+        MonocleWindow window = state.getWindow(true);
+        MonocleView view = window == null ? null : (MonocleView) window.getView();
+        if (view == null) return;
+        int modifiers = state.getModifiers(), key = lastKey;
+        RunnableProcessor.runLater(() -> view.notifyKey(KeyEvent.TYPED, key, new char[] {c}, modifiers));
+    }
+
+    void setTyping() {
+        typing = true;
+    }
 
     static KeyInput getInstance() {
         return instance;
@@ -107,7 +124,10 @@ class KeyInput {
         RunnableProcessor.runLater(() -> {
             view.notifyKey(type, key, chars, modifiers);
         });
-        if (type == KeyEvent.PRESS && chars.length > 0) {
+        if (type == KeyEvent.PRESS) lastKey = key;
+        // Those that are no text come as before.
+        boolean text = typing && chars.length > 0 && chars[0] >= ' ' && !ks.isControlPressed();
+        if (type == KeyEvent.PRESS && chars.length > 0 && !text) {
             RunnableProcessor.runLater(() -> {
                 view.notifyKey(KeyEvent.TYPED, key, chars, modifiers);
             });

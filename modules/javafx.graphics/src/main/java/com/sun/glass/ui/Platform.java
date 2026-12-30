@@ -53,6 +53,8 @@ final class Platform {
                    type = GTK;
                 else if (userPlatform.equals("ios"))
                    type = IOS;
+                else if (userPlatform.equals("gamp"))
+                   type = "Monocle"; // see PlatformUtil
                 else
                    type = userPlatform;
                 return type;

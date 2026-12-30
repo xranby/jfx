@@ -51,7 +51,24 @@ public class PlatformUtil {
         loadProperties();
 
         embedded = Boolean.getBoolean("com.sun.javafx.isEmbedded");
-        embeddedType = System.getProperty("glass.platform", "").toLowerCase(Locale.ROOT);
+        String type = System.getProperty("glass.platform", "").toLowerCase(Locale.ROOT);
+        if (type.isEmpty() && os.startsWith("Linux") && !"android".equals(javafxPlatform)) {
+            // gamp is the default, gtk the alternative.
+            type = "gamp";
+            System.setProperty("glass.platform", type);
+        }
+        if (type.equals("gamp")) {
+            // Monocle on a window of gamp's: see com.sun.glass.ui.monocle.GampPlatform
+            type = "monocle";
+            if (System.getProperty("monocle.platform") == null) System.setProperty("monocle.platform", "Gamp");
+            // Subpixels take two passes for each text, and need a display that is not turned.
+            if (System.getProperty("prism.lcdtext") == null) System.setProperty("prism.lcdtext", "false");
+            // The memory of a Raspberry Pi's GPU is the computer's.
+            if (System.getProperty("prism.maxvram") == null && "aarch64".equals(System.getProperty("os.arch"))) {
+                System.setProperty("prism.maxvram", "128m");
+            }
+        }
+        embeddedType = type;
         useEGL = Boolean.getBoolean("use.egl");
 
         if (useEGL) {
