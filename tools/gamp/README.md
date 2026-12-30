@@ -19,7 +19,7 @@ On the Raspberry Pi itself it is the same, but for the compiler: building the fi
 memory than it has. `build.sh ftlc-arm64` on the PC makes `build/gamp/ftlc-arm64`, for the Pi to have as
 `~/gamp/ftlc/build/bin/ftlc`. Then `natives.sh arm64` there, with these packages for its headers:
 
-    libsdl2-dev libgles-dev libegl-dev libx11-dev libfreetype-dev libpango1.0-dev libfontconfig-dev
+    libsdl2-dev libgles-dev libgl-dev libegl-dev libx11-dev libfreetype-dev libpango1.0-dev libfontconfig-dev
 
 and the JNI headers of `build.sh java`, which is better run on the PC: copy `modules/javafx.graphics/build/gensrc`.
 gamp is built there by its `release-ftlc` preset. The libraries are, byte for byte, those that the PC makes.
