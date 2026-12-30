@@ -219,7 +219,7 @@ JNIEXPORT jlong JNICALL Java_com_sun_prism_es2_MonocleGLFactory_nPopulateNativeC
                             GET_DLSYM(handle, "glBlitFramebuffer");
 
     initState(ctxInfo);
-    return ctxInfo;
+    return ptr_to_jlong(ctxInfo);
 }
 
 /*

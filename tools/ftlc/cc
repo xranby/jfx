@@ -1,0 +1,31 @@
+#!/bin/bash
+#
+# ftlc (https://github.com/xranby/ftlc) as the build expects gcc and g++ to be: gradle calls it by those names through the
+# links in the directory given as -PtoolchainDir, which tools/ftlc/toolchain.sh makes. FTLC is the ftlc to use, and
+# FTLC_SYSROOT, if set, a directory with headers and libraries that are not installed.
+#
+# It leaves out what only matters to GNU's tools and passes on the rest.
+
+case " $* " in
+  *" --version "*) echo "$(basename "$0") (ftlc) 14.2.0"; exit 0 ;;
+  *" -dumpversion "*) echo 14.2.0; exit 0 ;;
+esac
+here=$(dirname "$(readlink -f "$0")")
+args=(-isystem "$here/include")
+while [ $# -gt 0 ]; do
+  case $1 in
+    -z) shift ;;
+    -Wl,--gc-sections|-Wl,-z,*|-static-libgcc|-static-libstdc++) ;;
+    -fstack-protector*|-fno-omit-frame-pointer|-ffunction-sections|-fdata-sections|-ggdb|-g|-fPIC) ;;
+    -Wl,*) args+=("$1") ;;
+    -W*) ;;
+    -I/usr/include|-I/usr/include/) ;;
+    *) args+=("$1") ;;
+  esac
+  shift
+done
+after=()
+for root in "${FTLC_SYSROOT:-}/usr/include" /usr/include; do
+  for d in "$root" "$root/x86_64-linux-gnu"; do [ -d "$d" ] && after+=(-idirafter "$d"); done
+done
+exec "$FTLC" -w "${args[@]}" "${after[@]}"
