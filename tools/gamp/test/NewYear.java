@@ -25,7 +25,9 @@ import javafx.stage.*;
  * A new year's greeting to breathe with: a lotus on a pond at night, and 2027 fireflies. The breath begins at ten a minute and
  * slows down to less than five. H, or the button, starts a tour of what is behind it: left and right turn its pages, up and
  * down change what a page shows, and Escape goes back to breathing. D lets a drop fall: where its wave is, one sees what it all
- * really is. M is for the music, F for the whole display.
+ * really is. W, or a click on its
+ * address, opens gamp's web page. T flies through a tunnel
+ * of letters, G rolls the names of all who are to be thanked, M is for the music, and F for the whole display.
  * gamp's example NewYear2027 is the same without Java.
  *
  * One page compiles a formula with ftlc, and calls it by Java's foreign functions. ftlc is found by -Dftlc=FILE, the environment
@@ -40,6 +42,7 @@ public class NewYear extends Application {
     static final double WIDTH = 1280, HEIGHT = 800, BREATH = 10, GOLDEN = 2.399963229728653;
     static final Color GOLD = Color.web("#ffcc73"), ROSE = Color.web("#ff809e"), VIOLET = Color.web("#9e73ff"), TEAL = Color.web("#59d9e0");
 
+    /** From 0 at a to 1 at b, which may be before it */
     static double smooth(double a, double b, double v) {
         v = Math.clamp((v - a) / (b - a), 0.0, 1.0);
         return v * v * (3 - 2 * v);
@@ -82,7 +85,21 @@ public class NewYear extends Application {
     final Canvas sky = new Canvas(480, 300), under = new Canvas(480, 300);
     final Canvas far = new Canvas(), canvas = new Canvas(), fish = new Canvas();
     /** On OpenGL ES the processor has to bend the water, so there are fewer pixels of it. That is soft, as water is. */
-    static final double SOFT = Double.parseDouble(System.getProperty("soft", "3"));
+    double soft = 3, sharp = 2;
+    /** 0 to 3: how much there is, by how fast the pictures come and by the free memory. -Ddetail=N holds it. */
+    int detail = Integer.getInteger("detail", Runtime.getRuntime().maxMemory() < 500L << 20 ? 1 : 2);
+    double slow, quick;
+    static final double[][] DETAILS = {{4, 1}, {3.5, 1.5}, {3, 2}, {1.5, 2}};
+    void pace(double took) {
+        // One that is hidden behind others gets its turn only once a second.
+        if (System.getProperty("detail") != null || shot0 || took > .4 || time < 3) return;
+        slow = Math.max(0, slow + (took > .045 ? took : -took));
+        quick = took < .0185 ? quick + took : 0;
+        Runtime m = Runtime.getRuntime();
+        boolean full = m.maxMemory() - m.totalMemory() + m.freeMemory() < 40L << 20;
+        int to = (slow > 2.5 || full) && detail > 0 ? detail - 1 : quick > 8 && detail < 3 && !full ? detail + 1 : detail;
+        if (to != detail) { detail = to; slow = quick = 0; }
+    }
     final SubScene pool = new SubScene(new Group(), 100, 100);
     final Group water = new Group(), words = new Group(), tour = new Group();
     final Image[] fireflies = {sprite(Color.web("#b8ff61")), sprite(Color.web("#ffc757")), sprite(Color.web("#ffd98f")), sprite(Color.web("#c9dcff"))};
@@ -90,8 +107,9 @@ public class NewYear extends Application {
     double time, story, touring, gather, live, in, dance, whirl, beside;
     double drop = 1000, comet = 1000, cranes = 1000, wind = 1000, dropX, dropZ;
     int comets, drops = 1, unfolded;
-    double intro;
-    static final double LEAVES_AT = 25.5, INTRO = 29;
+    double intro, past;                             // past: how much one looks at the history
+    double yearsGone() { return pages == null ? 0 : pages[page] instanceof Greetings ? 1 : ((History) pages[0]).seen / (History.MOMENTS.length - 1); }
+    static final double LEAVES_AT = 37, INTRO = 40.5, JOGAMP_AT = 17.6, CURVES_AT = 23.2, FROM_AT = 29.3;
     boolean onTour;
     int page;
 
@@ -112,6 +130,7 @@ public class NewYear extends Application {
     // The world: the water is y = 0, the flower is in the middle. And where one stands
     //
 
+    double within;                                  // how much one looks into the flower
     double eyeX, eyeY = 1.45, eyeZ = 4.6, turn, pitch, unit, wide, high;   // the last three: pixels
     final double[] at = new double[3];                                     // where project() found it, and how far away
 
@@ -136,9 +155,12 @@ public class NewYear extends Application {
         double about = (1 - up) * (.07 * Math.sin(time * .05) - .42 * during(b, .9, 2.6, 3.4, 4.6) + .50 * during(b, 4.4, 5.6, 5.9, 6.65) - .22 * during(b, 7.5, 8.8, 9.1, 9.95));
         double close = 4.6 - 1.0 * during(b, 1.6, 2.9, 3.6, 4.8) - .7 * during(b, 5.6, 6.1, 6.2, 6.8) + .1 * Math.cos(time * .06);
         eyeY = 1.45 - .62 * during(b, 3.9, 4.8, 5.2, 6.2) + .55 * during(b, 2.6, 3.2, 3.6, 4.4) + .04 * in;
-        eyeX = close * Math.sin(about); eyeZ = close * Math.cos(about);
+        within = visionary() ? during(b, 4.02, 4.40, 4.85, 5.5) * (1 - up) : 0;
+        eyeX = close * Math.sin(about) * mix(1, .36, within); eyeZ = close * Math.cos(about) * mix(1, .36, within);
+        double before = eyeY;
+        eyeY = mix(eyeY, 1.55, within);
         turn = -about;
-        pitch = mix(Math.atan2(.86 + .10 * gather - eyeY, close) + .47 * smooth(1.4, 4.6, intro) * (1 - smooth(LEAVES_AT - .5, INTRO + 1.5, intro)), .62, up);
+        pitch = mix(mix(Math.atan2(.86 + .10 * gather - before, close), -.70, within) + .47 * smooth(1.4, 4.6, intro) * (1 - smooth(LEAVES_AT - .5, INTRO + 1.5, intro)), mix(.62, .15, smooth(0, 1, past)), up);
         for (Pond p : new Pond[] {pond, mirror}) p.look();
     }
 
@@ -151,6 +173,7 @@ public class NewYear extends Application {
         final PointLight heart = new PointLight(), above = new PointLight(), behind = new PointLight();
         final Group things = new Group();
         final SubScene scene;
+        final List<MeshView> flowers = new ArrayList<>();
         Pond(boolean mirrored) {
             for (MeshView leaf : leaves(mirrored)) things.getChildren().add(leaf);
             for (Lotus l : lotuses) {
@@ -158,8 +181,8 @@ public class NewYear extends Application {
                 v.setMaterial(l.material);
                 v.setCullFace(mirrored ? CullFace.FRONT : CullFace.BACK);
                 v.setTranslateX(l.x); v.setTranslateZ(-l.z);
-                v.setScaleX(1);
                 things.getChildren().add(v);
+                flowers.add(v);
             }
             if (mirrored) things.getTransforms().add(new Scale(1, -1, 1));
             heart.setTranslateY(mirrored ? .42 : -.42); above.getTransforms().add(new Translate(2.6, mirrored ? 5 : -5, -1.5)); behind.getTransforms().add(new Translate(-.3, mirrored ? 1.6 : -1.6, 7));
@@ -176,15 +199,15 @@ public class NewYear extends Application {
             yaw.setAngle(Math.toDegrees(turn)); nod.setAngle(Math.toDegrees(pitch));
             camera.setFieldOfView(2 * Math.toDegrees(Math.atan(.40 * high / unit / 2)));
             // Twice as large, and shown at half the size: that smooths its edges.
-            double fine = this == pond ? 2 : 1 / SOFT * 1.5;
+            double fine = this == pond ? sharp : 1 / soft * 1.5;
             if (scene.getWidth() != wide * fine) scene.setWidth(wide * fine);
             if (scene.getHeight() != high * fine) scene.setHeight(high * fine);
             scene.getTransforms().setAll(new Scale(1 / fine, 1 / fine));
         }
         void light(double dawn) {
             ambient.setColor(mix(Color.color(.50, .52, .68), Color.color(.72, .56, .56), dawn));
-            heart.setColor(mix(Color.color(.55, .30, .16), Color.color(1, .66, .38), in));
-            above.setColor(mix(Color.color(.44, .50, .68), Color.color(.42, .30, .32), dawn));
+            heart.setColor(mix(mix(Color.color(.55, .30, .16), Color.color(1, .66, .38), in), Color.color(.20, .13, .09), within));
+            above.setColor(mix(mix(Color.color(.44, .50, .68), Color.color(.42, .30, .32), dawn), Color.color(.26, .28, .36), within));
             behind.setColor(mix(Color.color(.12, .16, .26), Color.color(1, .62, .36), dawn));
         }
     }
@@ -280,7 +303,8 @@ public class NewYear extends Application {
             else { mesh.getPoints().set(0, points, 0, points.length); mesh.getNormals().set(0, normals, 0, normals.length); }
         }
     }
-    final Lotus[] lotuses = {new Lotus(0, 0, 1, 0, 4, 9), new Lotus(-2.55, -2.6, .62, 1.3, 4, 5), new Lotus(3.05, -4, .70, 2.7, 4, 5)};
+    final Lotus[] lotuses = {new Lotus(0, 0, 1, 0, 4, 9), new Lotus(-2.55, -2.6, .62, 1.3, 4, 5), new Lotus(3.05, -4, .70, 2.7, 4, 5),
+        new Lotus(-1.30, -4.1, .50, .4, 2, 4), new Lotus(1.45, -5.6, .62, 1.9, 2, 4), new Lotus(-4.1, -5, .66, 3.3, 2, 4), new Lotus(-1.75, 1.05, .36, 5.5, 4, 5)};
 
     static final double[][] LEAVES = {{3.9, -6.2, .80, .7}, {-4.6, -5.4, .90, 2}, {-1.3, -4.6, .62, 4.1}, {3.2, -3.7, .72, 5.2}, {-2.7, -2.3, .66, 1.1},
         {1.75, -1.75, .60, 3}, {-1.55, -.55, .56, .3}, {1.50, .55, .52, 2.4}, {-2.75, .75, .62, 5.7}, {2.75, -.35, .46, 4.4}, {-.95, 1.25, .34, 3.6}};
@@ -316,6 +340,19 @@ public class NewYear extends Application {
         return all;
     }
     final Pond pond = new Pond(false), mirror = new Pond(true);
+
+    /** More flowers come up in the second cycle, and open in the third. */
+    void grow(int turns) {
+        for (int i = 3; i < lotuses.length; i++) {
+            double k = smooth(0, 1, Math.clamp(level(1) * 1.9 - .24 * (i - 3), 0.0, 1.0));
+            for (Pond p : new Pond[] {pond, mirror}) {
+                MeshView v = p.flowers.get(i);
+                v.setVisible(k > 0);
+                v.setScaleX(Math.max(.01, k)); v.setScaleY(Math.max(.01, k)); v.setScaleZ(Math.max(.01, k));
+            }
+            if (k > 0 && (shot0 || pictures0 % 8 == i)) lotuses[i].bend(.05 * in + level(2) * (.35 + .60 * in));
+        }
+    }
 
     //
     // The sky, and the water that shows it
@@ -617,6 +654,120 @@ public class NewYear extends Application {
         }
     }
 
+    /** Mist, a temple and who left it, dragonflies, rain and reeds */
+    void life(GraphicsContext g, GraphicsContext back, double dawn, double b) {
+        double calm = Math.max(1 - touring, past), mist = level(1) * calm, green = level(2) * calm, rain = raining();
+        Color air = mix(Color.color(.12, .16, .27), Color.color(.95, .60, .48), dawn);
+        double temple = Math.max(visionary() ? during(b, .55, 1, 4.4, 5.4) * (1 - touring) : 0, past * Math.max(0, 1 - Math.abs(yearsGone() * (History.MOMENTS.length - 1) - 8))), at0 = mix(5, 1.6, past);
+        if (temple > 0 && project(at0, 0, -9)) {
+            double x = at[0], y = at[1], k = unit / at[2] / .40 * 1.15;
+            back.setGlobalAlpha(temple * .95);
+            back.setFill(mix(Color.color(.20, .25, .38), Color.color(.24, .11, .13), dawn));
+            double[][] walls = {{-.05, 1.05, .09}, {.05, .62, .42}, {.72, .40, .28}, {1.21, .25, .22}, {1.69, .025, .22}}, roofs = {{.47, 1, .24}, {1, .70, .20}, {1.43, .48, .26}};
+            for (double[] w : walls) back.fillRect(x - w[1] * k, y - (w[0] + w[2]) * k, 2 * w[1] * k, w[2] * k);
+            for (double[] f : roofs) {
+                double w = f[1] * k, y0 = y - f[0] * k, h = f[2] * k;
+                back.beginPath(); back.moveTo(x - w, y0 - .10 * w); back.quadraticCurveTo(x - .72 * w, y0 + .02 * k, x - .5 * w, y0 + .02 * k); back.lineTo(x + .5 * w, y0 + .02 * k);
+                back.quadraticCurveTo(x + .72 * w, y0 + .02 * k, x + w, y0 - .10 * w); back.quadraticCurveTo(x + .55 * w, y0 - .12 * h, x + .34 * w, y0 - h); back.lineTo(x - .34 * w, y0 - h);
+                back.quadraticCurveTo(x - .55 * w, y0 - .12 * h, x - w, y0 - .10 * w); back.fill();
+            }
+            // Somebody has left the lamps on for him.
+            for (double[] w : new double[][] {{0, .22}, {-.36, .24}, {.36, .24}, {0, .86}, {0, 1.32}}) dot(back, fireflies[1], x + w[0] * k, y - w[1] * k, .34 * k, temple * (.85 + .15 * Math.sin(time * 1.9 + w[0] * 9)));
+        }
+        double way = (b - 1.02) / 1.95, there = visionary() ? during(way, 0, .12, .88, 1) * (1 - touring) : 0, walk = 4.6 - 7.2 * way;
+        if (there > 0 && project(walk, 0, -7.4)) {
+            double x = at[0], y = at[1], k = 1.25 * unit / at[2] / .40, step = time * 3, fan = Math.sin(time * 1.7);
+            Color robe = mix(Color.color(.50, .58, .72), Color.color(.22, .10, .12), dawn);
+            back.save(); back.setGlobalAlpha(there * .92); back.translate(x, y - .02 * k * Math.abs(Math.sin(step))); back.scale(k, -k); back.setFill(robe);
+            for (int leg = -1; leg <= 1; leg += 2) { back.save(); back.translate(.02 * leg, .2); back.rotate(leg * 20 * Math.sin(step)); back.fillRect(-.025, -.22, .05, .24); back.restore(); }
+            back.beginPath(); back.moveTo(-.17, .12); back.lineTo(-.12, .17); back.lineTo(-.07, .10); back.lineTo(-.01, .16); back.lineTo(.06, .09); back.lineTo(.11, .15); back.lineTo(.18, .11);
+            back.quadraticCurveTo(.17, .52, .10, .72); back.quadraticCurveTo(.05, .80, -.03, .79); back.quadraticCurveTo(-.12, .77, -.14, .65); back.quadraticCurveTo(-.13, .40, -.17, .12); back.fill();
+            back.setStroke(robe); back.setLineWidth(.05); back.strokeLine(-.1, .68, -.27, .74 + .02 * fan);
+            back.setFill(mix(robe, Color.color(.85, .66, .52), .5)); back.fillOval(-.095, .77, .15, .15);
+            back.setFill(mix(robe, Color.WHITE, .3)); back.fillArc(-.12, .80, .20, .20, 180, 180, javafx.scene.shape.ArcType.CHORD);
+            // He fans himself, and greets.
+            back.translate(-.28, .75); back.rotate(30 + 20 * fan); back.setFill(mix(GOLD, robe, .3)); back.fillArc(-.17, -.12, .34, .36, 190, 160, javafx.scene.shape.ArcType.ROUND); back.restore();
+        }
+        if (mist > 0) for (int i = 0; i < 9; i++) {
+            double z = -7.5 + i * .95, x = -5 + (i * 3.7 + time * (.10 + .02 * (i % 3))) % 10;
+            if (!project(x, .18, z)) continue;
+            double w = 2.6 * unit / at[2] / .40, h = w * .16;
+            GraphicsContext to = i < 7 ? back : g;
+            to.setGlobalAlpha(1);
+            to.save(); to.translate(at[0], at[1]); to.scale(1, .16);
+            to.setFill(new RadialGradient(0, 0, 0, 0, w, false, CycleMethod.NO_CYCLE, new Stop(0, thin(air, .26 * mist * (i < 7 ? 1 : .5))), new Stop(1, thin(air, 0))));
+            to.fillOval(-w, -w, 2 * w, 2 * w); to.restore();
+        }
+        double flying = level(1) * (1 - touring) * (1 - rain);
+        if (flying > 0) for (int i = 0; i < 3; i++) {
+            // They stand in the air, and in an instant they are elsewhere.
+            double beat = time / (3.1 + .7 * i) + i * .4, n = Math.floor(beat), go = smooth(0, .13, beat - n);
+            double[] from = stay(n, i), to = stay(n + 1, i);
+            double x = mix(from[0], to[0], go) + .02 * Math.sin(time * 5.1 + i), y = mix(from[1], to[1], go) + .025 * Math.sin(time * 3.7 + 2 * i), z = mix(from[2], to[2], go), side = to[0] >= from[0] ? 1 : -1;
+            if (!project(x, y, z)) continue;
+            double k = .21 * unit / at[2] / .40;
+            g.save(); g.translate(at[0], at[1]); g.scale(side * k, k); g.rotate(-6);
+            g.setGlobalAlpha(flying * .34); g.setFill(mix(Color.color(.62, .84, 1), Color.color(1, .84, .7), dawn));
+            for (int wing = 0; wing < 4; wing++) { g.save(); g.translate(wing % 2 == 0 ? .16 : .02, 0); g.rotate((wing < 2 ? -62 : -112) + 24 * Math.sin(time * 61 + wing)); g.fillOval(0, -.07, .68, .14); g.restore(); }
+            g.setGlobalAlpha(flying); g.setStroke(Color.color(.10, .62, .66)); g.setLineWidth(.05); g.strokeLine(-.78, .02, .16, 0); g.setLineWidth(.11); g.strokeLine(-.02, 0, .14, 0);
+            g.setFill(Color.color(.16, .72, .74)); g.fillOval(.20, -.06, .13, .12); g.restore();
+        }
+        if (rain > 0) {
+            g.setLineWidth(1); g.setStroke(Color.web("#b8d0f2"));
+            for (int i = 0; i < 110; i++) {
+                double own = i * .61803 % 1, near = i * .75488 % 1, fall = (time * (.75 + .75 * near) + own * 7) % 1, x = wide * (own * 13 % 1), y = high * (fall * 1.15 - .1);
+                g.setGlobalAlpha(rain * (.05 + .16 * near)); g.strokeLine(x, y, x - 1, y + high * (.03 + .06 * near));
+            }
+            for (int i = 0; i < 70; i++) {
+                double when = time * .62 + i * .37, age = when % 1, n = Math.floor(when), u = (i * .61803 + n * .377) % 1, v = (i * .75488 + n * .713) % 1;
+                if (!project(-3.6 + 7.2 * u, 0, 2.2 - 8 * v)) continue;
+                double w = .30 * age * unit / at[2] / .40, flat = Math.abs(Math.sin(pitch)) + .18;
+                g.setGlobalAlpha(rain * .45 * (1 - age)); g.strokeOval(at[0] - w, at[1] - w * flat, 2 * w, 2 * w * flat);
+            }
+        }
+        if (green > 0) for (int i = 0; i < 64; i++) {
+            double own = i * .61803 % 1, other = i * .75488 % 1, third = i * .56984 % 1, side = i % 2 == 0 ? -1 : 1, x = side * (1.62 + .2 * own + 1.5 * other), z = 1.5 - 2.2 * own, tall = (.7 + 1.25 * third) * green;
+            if (!project(x, 0, z)) continue;
+            double x0 = at[0], y0 = at[1], lean = side * .10 + .55 * (other - .5) + .05 * Math.sin(time * 1.1 + z * 4 + i * .1);
+            project(x + lean * tall * .2, tall * .55, z); double xm = at[0], ym = at[1];
+            project(x + lean * tall, tall, z);
+            double w = (.010 + .010 * other) / at[2] / .40 * unit;
+            g.setGlobalAlpha(1); g.setFill(mix(Color.color(.035 + .05 * third, .075 + .06 * third, .055), Color.color(.13, .07, .05), dawn * .7));
+            g.beginPath(); g.moveTo(x0 - w, y0); g.quadraticCurveTo(xm - w * .8, ym, at[0], at[1]); g.quadraticCurveTo(xm + w * .8, ym, x0 + w, y0); g.fill();
+            if (i % 11 < 2) { g.setFill(mix(Color.color(.16, .10, .06), Color.color(.22, .10, .06), dawn)); g.fillOval(at[0] - w * 1.6, at[1] - w, w * 3.2, tall * .13 * unit / at[2] / .40); }
+        }
+        // For what is written over it
+        if (past > 0) { g.setGlobalAlpha(.42 * past); g.setFill(Color.web("#03040d")); g.fillRect(0, 0, wide, high); }
+    }
+    static double[] stay(double n, int i) {
+        double a = (n + 7 * i) * .61803 % 1, b = (n + 7 * i) * .75488 % 1, c = (n + 7 * i) * .56984 % 1;
+        return new double[] {-1.7 + 3.4 * a, .75 + .85 * b, -.9 + 2.2 * c};
+    }
+
+    /** The seed pod and the stamens, for when one looks inside */
+    void heart(GraphicsContext g, double dawn) {
+        double open = smooth(.45, .9, in) * within * (1 - touring);
+        if (open <= 0) return;
+        for (int i = 0; i < 170; i++) {
+            double a = i * GOLDEN, u = (i * 37) % 170 / 170.0, far = .17 + .13 * u, tall = .20 + .16 * (1 - u) + .03 * Math.sin(i * 5);
+            if (!project(.08 * Math.cos(a), .08, .08 * Math.sin(a))) continue;
+            double x = at[0], y = at[1];
+            project(far * Math.cos(a) + .008 * Math.sin(time * 1.1 + i), tall, far * Math.sin(a));
+            double w = unit / at[2] / .40 * .008;
+            g.setGlobalAlpha(open * .8); g.setStroke(Color.web("#d9c26a")); g.setLineWidth(w); g.strokeLine(x, y, at[0], at[1]);
+            g.setGlobalAlpha(open); g.setStroke(Color.web("#ffdf4a")); g.setLineWidth(w * 2.4); g.strokeLine(mix(x, at[0], .86), mix(y, at[1], .86), at[0], at[1]);
+        }
+        if (!project(0, .285, 0)) return;
+        double x = at[0], y = at[1], k = unit / at[2] / .40, flat = .30 + .70 * Math.abs(Math.sin(pitch));
+        g.setGlobalAlpha(open);
+        g.setFill(new LinearGradient(x, y, x, y + .20 * k, false, CycleMethod.NO_CYCLE, new Stop(0, Color.web("#c8b23c")), new Stop(1, Color.web("#5d6320"))));
+        g.fillPolygon(new double[] {x - .125 * k, x + .125 * k, x + .06 * k, x - .06 * k}, new double[] {y, y, y + .19 * k, y + .19 * k}, 4);
+        g.setFill(new RadialGradient(0, 0, x, y, .13 * k, false, CycleMethod.NO_CYCLE, new Stop(0, Color.web("#d8c64c")), new Stop(1, Color.web("#a9a032"))));
+        g.fillOval(x - .125 * k, y - .125 * k * flat, .25 * k, .25 * k * flat);
+        g.setFill(Color.web("#4a4a1c"));
+        for (int i = 0; i < 13; i++) { double q = .095 * Math.sqrt((i + .4) / 13), b = i * GOLDEN; g.fillOval(x + (q * Math.cos(b) - .012) * k, y + (q * Math.sin(b) - .012) * k * flat, .024 * k, .024 * k * flat); }
+    }
+
     /** Petals that the wind has taken */
     void petals(GraphicsContext g, double dawn) {
         if (wind > 22 || touring > .9) return;
@@ -636,6 +787,66 @@ public class NewYear extends Application {
             g.quadraticCurveTo(-size * .14, -size * .42, -size * .24, -size * .22); g.quadraticCurveTo(-size * .42, size * .1, 0, size / 2); g.fill();
             g.restore();
         }
+    }
+
+    //
+    // A tunnel that bends as a torus does: each ring of letters is half the size of the one before, and they never end
+    //
+
+    static final double TUNNEL = 17;
+    static final String[] RINGS = {"GRAPHICS AUDIO MULTIMEDIA PROCESSING ", "ONE CURVE AT ANY SIZE  ONE CURVE AT ANY SIZE  ", "JOGAMP * GAMP * JAVAFX * JOGAMP * GAMP * ",
+        "BREATHE IN  BREATHE OUT  BREATHE IN  ", "FREEDOM FOR ANY PURPOSE ON ALL DEVICES ", "RESOLUTION INDEPENDENT NURBS CURVES  "};
+    double tunnel = 1000, zoom;
+    final Map<Character, Double> widths = new HashMap<>();
+    final Text much = text("", 34, GOLD), same = text("the same few curves, at any size", 19, Color.WHITE);
+
+    void fly() { if (tunnel > TUNNEL) { tunnel = 0; zoom = 0; } }
+    double tunnelling() { return during(tunnel, 0, 1.3, TUNNEL - 2.2, TUNNEL) * (1 - touring); }
+    static int curved(String line, int n) {
+        for (int i = 0, first = Math.floorMod(n * 7, line.length()); i < line.length(); i++) if ("GOSCURBDP".indexOf(line.charAt((first + i) % line.length())) >= 0) return (first + i) % line.length();
+        return 0;
+    }
+    void tunnel(GraphicsContext g) {
+        double there = tunnelling();
+        much.setOpacity(there * smooth(2, 3.2, tunnel)); same.setOpacity(much.getOpacity() * .8);
+        if (there <= 0) return;
+        double bend = time * .37, deepX = .55 * Math.sin(bend), deepY = .30 * Math.cos(bend * 1.3), cx = wide / 2 + deepX * unit, cy = high / 2 + deepY * unit;
+        g.setGlobalAlpha(there); g.setFill(Color.web("#020309")); g.fillRect(0, 0, wide, high);
+        g.setFill(new RadialGradient(0, 0, cx, cy, 1.9 * unit, false, CycleMethod.NO_CYCLE, new Stop(0, Color.web("#ffe6b8")), new Stop(.02, Color.web("#9a92d8")), new Stop(.25, Color.web("#2b2a66")), new Stop(1, Color.web("#02030900"))));
+        g.fillRect(0, 0, wide, high);
+        g.setTextAlign(TextAlignment.CENTER); g.setTextBaseline(VPos.CENTER);
+        Color[] colors = {TEAL, GOLD, ROSE, VIOLET};
+        for (int n = (int) Math.floor(zoom) + 9; n >= (int) Math.floor(zoom) - 5; n--) {
+            double scale = Math.pow(2, zoom - n) * .62;
+            String line = RINGS[Math.floorMod(n, 6)];
+            double step = 2 * Math.PI / line.length(), size = 1.45 * step * .62 * scale * unit, spin = n * .9 + (n % 2 != 0 ? .16 : -.16) * time;
+            // The far ones follow the bend. When one is near, the way leads through one of its letters.
+            double far = 1 / (1 + 5 * scale), pass = smooth(.7, 5, scale), to = spin + step * curved(line, n);
+            double x0 = wide / 2 + (deepX * far * 1.15 - pass * scale * Math.cos(to)) * unit, y0 = high / 2 + (deepY * far * 1.15 - pass * scale * Math.sin(to)) * unit;
+            double seen = there * Math.min(1, scale * 90) * (1 - smooth(5, 13, scale));
+            if (seen <= .004 || size < 3) continue;
+            Color c = mix(Color.web("#1a2150"), colors[Math.floorMod(n, 4)].interpolate(Color.WHITE, .25), .25 + .75 * smooth(.004, .35, scale));
+            if (scale < 2) for (int w = 0; w < 3; w++) {
+                double q = scale * Math.pow(2, w / 3.0) * 1.13 * unit;
+                g.setGlobalAlpha(seen * .30 * (1 - smooth(.6, 2, scale))); g.setStroke(c); g.setLineWidth(Math.max(.6, q * .012)); g.strokeOval(x0 - q, y0 - q, 2 * q, 2 * q);
+            }
+            g.setGlobalAlpha(seen * .95); g.setFill(c);
+            // One size of font, and the rest is done by the transform: the curves do not mind.
+            g.setFont(font(100));
+            for (int i = 0; i < line.length(); i++) {
+                if (line.charAt(i) == ' ') continue;
+                double a = spin + step * i, x = x0 + scale * unit * Math.cos(a), y = y0 + scale * unit * Math.sin(a);
+                if (x < -size || y < -size || x > wide + size || y > high + size) continue;
+                g.save(); g.translate(x, y); g.rotate(Math.toDegrees(a) + 90); g.scale(size / 100, size / 100);
+                g.fillText(line.substring(i, i + 1), 0, 0);
+                g.restore();
+            }
+        }
+        StringBuilder b = new StringBuilder("×  1");
+        for (int i = 0, powers = (int) (zoom * .30103); i < powers; i++) b.append((powers - i) % 3 == 0 ? " 0" : "0");
+        much.setText(b.toString());
+        much.setX((WIDTH - much.getLayoutBounds().getWidth()) / 2); much.setY(728);
+        same.setX((WIDTH - same.getLayoutBounds().getWidth()) / 2); same.setY(762);
     }
 
     //
@@ -738,9 +949,45 @@ public class NewYear extends Application {
     /** How much the lights are the letters */
     double introduced() { return smooth(2.2, 4.9, intro) * (1 - smooth(LEAVES_AT - .6, LEAVES_AT + 1.6, intro)); }
 
-    final Group naming = new Group(), maker = new Group(), from = new Group();
+    final Group naming = new Group(), maker = new Group(), from = new Group(), jogamp = new Group(), curves = new Group();
+    final Logo jausoftLogo = new Logo(Logos.JAUSOFT_BAR, "#9fa4c9", Logos.JAUSOFT_LETTERS, "#01014d", Logos.JAUSOFT_HAND, "#05050d"),
+            jogampLogo = new Logo(Logos.JOGAMP_DARK, "#e6f0ff", Logos.JOGAMP_LIGHT, "#ff5c80");
     final Text[] big = new Text[4], bones = new Text[4], word = new Text[4], more = new Text[4];
     final Rectangle dark = new Rectangle();
+
+    static Text left(String s, double size, Color c, double x, double y) {
+        Text t = text(s, size, c);
+        t.setX(x);
+        t.setY(y);
+        return t;
+    }
+    /** A logo of its outlines, which come flying, each from somewhere. See Logos: H is a hole in the outline before. */
+    static class Logo extends Group {
+        Logo(String... shapesAndColors) {
+            for (int i = 0; i < shapesAndColors.length; i += 2) for (String one : shapesAndColors[i].split("(?=M)")) {
+                SVGPath p = new SVGPath();
+                p.setContent(one.replace('H', 'M'));
+                p.setFillRule(FillRule.EVEN_ODD);
+                p.setFill(Color.web(shapesAndColors[i + 1]));
+                getChildren().add(p);
+            }
+        }
+        void relocateTo(double x, double y, double scale, double middleX, double middleY) {
+            getTransforms().setAll(new Translate(x, y), new Scale(scale, scale), new Translate(-middleX, -middleY));
+            this.scale = scale;
+        }
+        double scale = 1;
+        void assemble(double k) {
+            int n = getChildren().size();
+            for (int i = 0; i < n; i++) {
+                double own = i * .61803 % 1, other = (i * .75488 + .2) % 1, there = smooth(own * .62, own * .62 + .38, k), away = 1 - there, a = 2 * Math.PI * other + away * 2.2, far = away * (260 + 420 * own) / scale;
+                Node p = getChildren().get(i);
+                p.setTranslateX(far * Math.cos(a)); p.setTranslateY(far * Math.sin(a) * .7);
+                p.setRotate(away * (other - .5) * 540);
+                p.setOpacity(smooth(0, .25, k));
+            }
+        }
+    }
 
     static Text middle(String s, double size, Color c, double x, double y) {
         Text t = text(s, size, c);
@@ -763,20 +1010,58 @@ public class NewYear extends Application {
             more[i] = middle(MEANINGS[i][2], 17.5, c.interpolate(Color.WHITE, .35), column(i), 229);
             naming.getChildren().addAll(bones[i], big[i], word[i], more[i]);
         }
-        Path sign = new Path(umbrella.getElements().stream().map(NewYear::copy).toList());
-        sign.setFill(GOLD); sign.setStroke(GOLD); sign.setStrokeWidth(.08);
-        sign.getTransforms().addAll(new Translate(0, 298), new Rotate(-14), new Scale(20, 20));
-        Text jausoft = middle("J a u s o f t", 64, GOLD, 0, 408);
-        maker.getChildren().addAll(sign, middle("created by", 22, Color.web("#ffffffcc"), 0, 346), jausoft, middle("Göthel Software", 23, Color.WHITE, 0, 452),
-                middle("https://jausoft.com/cgit/gamp.git/about/", 21, TEAL, 0, 492));
+        Rectangle card = new Rectangle(-272, 292, 168, 160);
+        card.setArcWidth(30); card.setArcHeight(30); card.setFill(Color.web("#f2f5ff"));
+        jausoftLogo.relocateTo(-188, 372, 144 / 9440.0, 4720, 4720);
+        maker.getChildren().addAll(card, left("created by", 22, Color.web("#ffffffcc"), -72, 326), left("J a u s o f t", 60, GOLD, -76, 392), left("Göthel Software", 25, Color.WHITE, -72, 434),
+                middle(PAGE, 21, TEAL, 0, 492), jausoftLogo);
+        jogampLogo.relocateTo(0, 376, 84 / 1000.0, 3915, 793);
+        jogamp.getChildren().addAll(middle("in the spirit of", 22, Color.WHITE, 0, 290), jogampLogo,
+                middle("Java graphics, audio, media and processing:  free, and made by a community, since 2010", 20, Color.WHITE, 0, 470), middle("https://jogamp.org/", 23, TEAL, 0, 510));
+        curves.getChildren().addAll(middle("curves by", 22, Color.WHITE, 0, 314), middle("Rami Santina", 56, GOLD, 0, 374), middle("Resolution Independent NURBS Curves Rendering", 23, Color.WHITE, 0, 412),
+                middle("using Programmable Graphics Pipeline,  GraphiCon 2011", 23, Color.WHITE, 0, 442), middle(PAPER, 18.5, TEAL, 0, 490));
         // Whom the greeting is from, and for whom
         from.getChildren().addAll(middle("greetings sparked by", 22, Color.WHITE, 0, 314), middle("Xerxes Rånby", 56, GOLD, 0, 374),
                 middle("with assistance from the digital awareness of Claude", 23, Color.WHITE, 0, 418), middle("for humanity and all sentient forms of awareness", 33, TEAL, 0, 482));
-        naming.getChildren().addAll(maker, from);
+        naming.getChildren().addAll(maker, jogamp, curves, from);
         naming.setLayoutX(WIDTH / 2); naming.setLayoutY(HEIGHT / 2 - LETTERS_Y * 400);
-        naming.setMouseTransparent(true);
+        // Of all this only the address is to be clicked.
+        for (Node n : naming.getChildren()) n.setMouseTransparent(!(n instanceof Group g) || g == from);
+        for (Group g : new Group[] {maker, jogamp, curves}) for (Node n : g.getChildren()) n.setMouseTransparent(true);
+        link((Text) maker.getChildren().get(4), PAGE);
+        link((Text) jogamp.getChildren().get(3), "https://jogamp.org/");
+        link((Text) curves.getChildren().get(4), PAPER);
+        link(address, PAGE);
+        address.setX(1240 - address.getLayoutBounds().getWidth()); address.setY(40);
         dark.setMouseTransparent(true);
     }
+    static final String PAGE = "https://jausoft.com/cgit/gamp.git/about/";
+    final Text address = text(PAGE, 18.5, TEAL);
+
+    static final String PAPER = "https://jausoft.com/cgit/gamp.git/plain/doc/gpunurbs2011/p70-santina.pdf";
+    void link(Text t, String to) { link(t, to, TEAL); }
+    void link(Text t, String to, Color color) {
+        t.setMouseTransparent(false);
+        // Also between the letters
+        t.setPickOnBounds(true);
+        // On a console there is no browser: there it is an address to read.
+        if (!browsing()) return;
+        t.setCursor(Cursor.HAND);
+        t.hoverProperty().addListener((o, a, on) -> { t.setUnderline(on); t.setFill(on ? Color.WHITE : color); });
+        t.setOnMousePressed(e -> { if (t.getOpacity() * t.getParent().getOpacity() > .3) { e.consume(); openPage(to); } });
+    }
+    static boolean browsing() { return System.getenv("DISPLAY") != null || System.getenv("WAYLAND_DISPLAY") != null; }
+    void openPage(String to) {
+        if (!browsing()) return;
+        // The browser would be behind it.
+        ((Stage) root.getScene().getWindow()).setFullScreen(false);
+        try {
+            getHostServices().showDocument(to);
+        } catch (RuntimeException e) {
+            System.err.println(to + ": " + e);
+        }
+    }
+
     static PathElement copy(PathElement e) {
         return switch (e) {
             case MoveTo m -> new MoveTo(m.getX(), m.getY());
@@ -806,17 +1091,27 @@ public class NewYear extends Application {
             word[i].setOpacity(said * (.72 + .28 * turn)); word[i].setTranslateY(20 * (1 - said));
             more[i].setOpacity(.9 * smooth(unfolds(i) + .5, unfolds(i) + 1.3, t));
         }
-        maker.setOpacity(1 - smooth(17.6, 18.5, t));
-        double[] begins = {18.4, 18.8, 19.9, 21.3};
+        double[] begins = {.8, 1.2, 2.3, 3.7};
+        appear(maker, 12.4, JOGAMP_AT, .3);
+        appear(jogamp, JOGAMP_AT + .7, CURVES_AT - .4, .35);
+        appear(curves, CURVES_AT + .5, FROM_AT - .3, .35);
+        jausoftLogo.assemble(Math.clamp((t - 12.3) / 2.6, 0.0, 1.0)); jausoftLogo.setOpacity(1);
+        jogampLogo.assemble(Math.clamp((t - JOGAMP_AT - .7) / 2.6, 0.0, 1.0)); jogampLogo.setOpacity(1);
         for (int i = 0; i < 4; i++) {
-            double k = smooth(begins[i], begins[i] + 1.2, t);
+            double k = smooth(FROM_AT + begins[i], FROM_AT + begins[i] + 1.2, t);
             from.getChildren().get(i).setOpacity(k);
             from.getChildren().get(i).setTranslateY(12 * (1 - k));
         }
-        for (int i = 0; i < maker.getChildren().size(); i++) {
-            double k = smooth(12.6 + .3 * i, 13.8 + .3 * i, t);
-            maker.getChildren().get(i).setOpacity(k);
-            maker.getChildren().get(i).setTranslateY(12 * (1 - k));
+    }
+    void appear(Group g, double at, double until, double each) {
+        g.setVisible(intro > at - .2 && intro < until + .9);
+        g.setOpacity(1 - smooth(until, until + .8, intro));
+        int i = 0;
+        for (Node n : g.getChildren()) {
+            double k = smooth(at + each * i, at + each * i + 1.1, intro);
+            i++;
+            n.setOpacity(k);
+            if (!(n instanceof Logo)) n.setTranslateY(12 * (1 - k));
         }
     }
 
@@ -863,6 +1158,25 @@ public class NewYear extends Application {
         new Verse("May it be kind to you", "and you to it", 12, "gamp   on a desktop, or on a bare console"),
         new Verse("Thank you", "for being here", 13, "gamp, noun: a large umbrella. There is room beneath it."),
     };
+    /** Each second time: visions of Ji Gong, and of love, from JogAmp's talks at FOSDEM */
+    static final Verse[] VISIONS = {
+        VERSES[0], new Verse("He left the temple", "to help with his own hands", 7, "FOSDEM 2014   Ji Gong, a monk in tattered robes"),
+        new Verse("Kind hearted", "wherever he was needed", 8, "a vision   free Java, on all platforms and devices"), VERSES[3],
+        new Verse("The answer is within", "look, and feel", 10, "JavaFX and gamp   all the hardware there is: CPU and GPU"),
+        new Verse("The power was always there", "inside the most modest hardware", 10, "a Raspberry Pi   as much as a PC"), VERSES[6], VERSES[7],
+        new Verse("Love in all shapes", "and colors", 12, "FOSDEM 2013   JogAmp, a love story"), new Verse("Freedom, for any purpose", "on all devices, for real", 13, "gamp is free software: the MIT License"),
+    };
+    static final double CYCLE = Arrays.stream(VERSES).mapToDouble(Verse::seconds).sum();
+    boolean visionary() { return (int) (story / CYCLE) % 2 == 1; }
+    /** How much there is of what the story's cycle of that number brings: at first nothing */
+    double level(int cycle) {
+        double then = smooth(.12 + .20 * cycle, .30 + .20 * cycle, yearsGone());
+        return mix(smooth(cycle - .10, cycle + .12, story / CYCLE), then, past);
+    }
+    double raining() {
+        double b = verseAt(story);
+        return level(2) * during(b, 1.1, 1.6, 2.7, 3.4) * (1 - touring);
+    }
     int said = -1;
 
     /** Which verse it is, and how much of it has passed: 2.5 is the middle of the third. */
@@ -897,9 +1211,9 @@ public class NewYear extends Application {
 
     void say() {
         double b = verseAt(story), t = b - Math.floor(b);
-        Verse verse = VERSES[(int) b];
+        Verse verse = (visionary() ? VISIONS : VERSES)[(int) b];
         boolean whole = verse.below == null;
-        int half = whole || t < .5 ? 0 : 1, id = (int) b * 2 + half;
+        int half = whole || t < .5 ? 0 : 1, id = (int) b * 2 + half + (visionary() ? 100 : 0);
         if (said != id) {
             said = id;
             words.getChildren().setAll(letters(half == 0 ? verse.line : verse.below, whole ? 66 : 44));
@@ -915,7 +1229,7 @@ public class NewYear extends Application {
             n.setTranslateY((1 - come) * 22 - go * 18);
             n.setRotate((1 - come) * (i % 2 == 0 ? 14 : -14));
         }
-        double calm = (1 - touring) * smooth(LEAVES_AT, LEAVES_AT + 1.5, intro);
+        double calm = (1 - touring) * smooth(LEAVES_AT, LEAVES_AT + 1.5, intro) * (1 - tunnelling());
         words.setOpacity(calm);
         words.setLayoutX(WIDTH / 2);
         words.setLayoutY(whole ? 706 : 716);
@@ -960,44 +1274,76 @@ public class NewYear extends Application {
     static String[] m(String... s) { return s; }
 
     class History extends Page {
-        static final String[][] MOMENTS = {
-            m("1998", "Java meets OpenGL", "Sven Göthel writes GL4Java, his diploma thesis:", "native 3D graphics for Java programs."),
-            m("2007", "An early JavaFX", "At Sun Microsystems he works on an experimental JavaFX, drawn by the", "graphics hardware. Its windows live on in JOGL, and then in JogAmp."),
-            m("December 2008", "JavaFX 1.0", "Rich pictures for Java, at first", "with a script language of its own."),
-            m("2011", "Open, and with curves", "JavaFX 2 is all Java, and becomes open source. Rami Santina describes", "NURBS curves on the GPU: JogAmp draws its letters that way since."),
-            m("February 2023", "Java on bare metal", "Sven wishes for a new start of Java on the desktop, and on devices without", "one. Xerxes Rånby shows it on a Raspberry Pi 4, with no windows below it."),
-            m("10 May 2024", "gamp begins", "What JogAmp does for Java, in C++", "and for WebAssembly."),
-            m("29 December 2026", "ftlc compiles Java", "The Faster Than Light Compiler builds OpenJDK 25,", "and is the JIT compiler inside it."),
-            m("30 December 2026", "The circle closes", "JavaFX runs on gamp: its windows, keys, touch and the curves of this text.", "It took almost twenty years, and many friends."),
-            m("2027", "You are here", "All that came before made this moment possible.", "What comes next is not written yet."),
+        record Moment(String when, String year, String what, String one, String two, String link) { }
+        static final Moment[] MOMENTS = {
+            new Moment("1997", "1997", "Java meets OpenGL", "Sven Göthel begins GL4Java: native 3D graphics for Java programs.", "It becomes his diploma thesis.", "https://jausoft.com/"),
+            new Moment("6 June 2003", "2003", "JOGL", "At Sun Microsystems the ideas of GL4Java live on in JOGL,", "with others and in the open.", "https://jogamp.org/cgit/jogl.git/about/"),
+            new Moment("2007", "2007", "An early JavaFX", "At Sun, Sven works on an experimental JavaFX, drawn by the", "graphics hardware. Its windows live on in JOGL.", "https://jausoft.com/team_en_sgothel.html"),
+            new Moment("December 2008", "2008", "JavaFX 1.0", "Rich pictures for Java, at first with a script language", "of its own. Three years later it is all Java, and open source.", "https://openjfx.io/"),
+            new Moment("7 May 2010", "2010", "JogAmp", "Oracle has acquired Sun. JOGL, JOAL and JOCL go on,", "free and independent, made by a community.", "https://jogamp.org/"),
+            new Moment("5 October 2011", "2011", "Curves on the GPU", "Rami Santina describes how a graphics processor can draw", "NURBS shapes, sharp at any size: as the letters of this text.", PAPER),
+            new Moment("2010 to 2014", "SIGGRAPH", "Five summers of SIGGRAPH", "Sven, Rami, Xerxes, Wade Walker, Julien Gouesse and others", "show graphics, media and processing across devices.", "https://jogamp.org/doc/siggraph2014/"),
+            new Moment("3 February 2013", "2013", "FOSDEM: a love story", "Sven Göthel, Xerxes Rånby and Julien Gouesse speak of practical", "love: \"JogAmp makes the bare metal loveable.\"", "https://jogamp.org/doc/fosdem2013/"),
+            new Moment("1 February 2014", "2014", "FOSDEM: Ji Gong", "A vision, named after the monk who left the temple to help with his", "own hands: Java \"on all platforms and devices, for real\".", "https://jogamp.org/doc/fosdem2014/"),
+            new Moment("22 February 2023", "2023", "Java on bare metal", "Sven wishes for a new start of Java on the desktop, and on devices without", "one. Xerxes shows it on a Raspberry Pi 4, with no windows below it.", "https://jausoft.com/blog/2023/02/22/reimagine-java-on-desktop-bare-metal-devices/"),
+            new Moment("10 May 2024", "2024", "gamp begins", "What JogAmp does for Java, in C++", "and for WebAssembly.", PAGE),
+            new Moment("29 December 2026", "ftlc", "ftlc compiles Java", "The Faster Than Light Compiler builds OpenJDK 25,", "and is the JIT compiler inside it.", "https://ftlc.sh/"),
+            new Moment("30 December 2026", "2026", "The circle closes", "JavaFX runs on gamp: its windows, keys, touch and the curves of this text.", "It took almost twenty years, and many friends.", "https://github.com/xranby/jfx/tree/jfx25-gamp/tools/gamp"),
+            new Moment("2027", "2027", "You are here", "All that came before made this moment possible.", "What comes next is not written yet.", null),
         };
-        final Slider slider = new Slider(0, MOMENTS.length - 1, 0);
-        final Text when = text("", 28, TEAL), what = text("", 68, Color.WHITE), one = text("", 26, Color.WHITE), two = text("", 26, Color.WHITE);
-        double fade = 1;
-        int shown = -1;
+        final Text when = text("", 28, TEAL), what = text("", 66, Color.WHITE), one = text("", 25, Color.WHITE), two = text("", 25, Color.WHITE), link = text("", 20, TEAL);
+        final Circle[] nodes2 = new Circle[MOMENTS.length];
+        final Text[] years = new Text[MOMENTS.length];
+        final Line gone = new Line(), all = new Line(70, 580, 1210, 580);
+        final Logo jogampSign = new Logo(Logos.JOGAMP_DARK, "#e6f0ff", Logos.JOGAMP_LIGHT, "#ff5c80");
+        double fade = 1, seen;                      // seen: where one is among them, on the way as well
+        int shown = -1, wanted;
+        double place(int i) { return 70 + i * 1140.0 / (MOMENTS.length - 1); }
         History() {
             super("How we got here");
-            when.setX(48); when.setY(200); what.setX(48); what.setY(284); one.setX(48); one.setY(350); two.setX(48); two.setY(388);
-            nodes.getChildren().addAll(when, what, one, two);
-            add(slider, 48, 560, 1184);
-            slider.setBlockIncrement(1);
+            when.setX(48); when.setY(186); what.setX(48); what.setY(266); one.setX(48); one.setY(326); two.setX(48); two.setY(362); link.setX(48); link.setY(420);
+            nodes.getChildren().addAll(when, what, one, two, link, all, gone, jogampSign);
+            jogampSign.relocateTo(960, 230, .062, 3915, 793);
+            NewYear.this.link(link, null);
+            link.setOnMousePressed(e -> { if (MOMENTS[shown].link != null) { e.consume(); openPage(MOMENTS[shown].link); } });
+            all.setStroke(Color.web("#ffffff55")); gone.setStroke(GOLD); gone.setStrokeWidth(2);
             for (int i = 0; i < MOMENTS.length; i++) {
-                String s = MOMENTS[i][0];
-                Text year = text(s.substring(s.length() - 4), 18, Color.web("#ffffffaa"));
-                year.setX(60 + i * 1160.0 / (MOMENTS.length - 1) - year.getLayoutBounds().getWidth() / 2);
-                year.setY(620);
-                nodes.getChildren().add(year);
+                final int year = i;
+                nodes2[i] = new Circle(place(i), 580, 8);
+                years[i] = middle(MOMENTS[i].year, 17, Color.WHITE, place(i), 620);
+                // All about it is to be clicked.
+                Rectangle area = new Rectangle(place(i) - 41, 555, 82, 78);
+                area.setFill(Color.TRANSPARENT);
+                area.setCursor(Cursor.HAND);
+                area.setOnMousePressed(e -> { e.consume(); wanted = year; root.requestFocus(); });
+                area.setOnMouseDragged(e -> wanted = Math.clamp(Math.round((e.getX() - 70) / 1140 * (MOMENTS.length - 1)), 0, MOMENTS.length - 1));
+                area.hoverProperty().addListener((o, a, on) -> { years[year].setUnderline(on); nodes2[year].setStroke(on ? Color.WHITE : null); });
+                nodes.getChildren().addAll(nodes2[i], years[i], area);
             }
         }
-        @Override void change(int by) { slider.setValue(Math.round(slider.getValue()) - by); }
+        /** To another year. False if there is none */
+        boolean year(int by) {
+            if (wanted + by < 0 || wanted + by >= MOMENTS.length) return false;
+            wanted += by;
+            return true;
+        }
+        @Override void change(int by) { turn(-by); }
         @Override void frame(double dt) {
-            int at = (int) Math.round(slider.getValue());
-            fade = toward(fade, at == shown ? 1 : 0, dt * 4);
-            if (at != shown && fade == 0) {
-                shown = at;
-                when.setText(MOMENTS[at][0]); what.setText(MOMENTS[at][1]); one.setText(MOMENTS[at][2]); two.setText(MOMENTS[at][3]);
+            seen += (wanted - seen) * (1 - Math.exp(-dt * 6));
+            fade = toward(fade, wanted == shown ? 1 : 0, dt * 4.5);
+            if (wanted != shown && (fade == 0 || shown < 0)) {
+                shown = wanted;
+                Moment m = MOMENTS[shown];
+                when.setText(m.when); what.setText(m.what); one.setText(m.one); two.setText(m.two); link.setText(m.link == null ? "" : m.link);
             }
-            for (Text t : new Text[] {when, what, one, two}) { t.setOpacity(fade); t.setTranslateX(18 * (1 - fade)); }
+            for (Text t : new Text[] {when, what, one, two, link}) { t.setOpacity(fade); t.setTranslateX(18 * (1 - fade)); }
+            jogampSign.setVisible(shown == 4); jogampSign.assemble(fade);
+            gone.setStartX(70); gone.setStartY(580); gone.setEndX(70 + seen * 1140 / (MOMENTS.length - 1)); gone.setEndY(580);
+            for (int i = 0; i < MOMENTS.length; i++) {
+                double near = Math.max(0, 1 - Math.abs(seen - i));
+                nodes2[i].setRadius(7 + 7 * near); nodes2[i].setFill(i <= seen + .5 ? GOLD : VIOLET);
+                years[i].setFill(near > .5 ? GOLD : Color.WHITE); years[i].setOpacity(.65 + .35 * near);
+            }
         }
     }
 
@@ -1269,15 +1615,73 @@ public class NewYear extends Application {
         }
     }
 
+    /** Who and what is in this, and under which free license. They roll by, over the sunrise. */
+    class Greetings extends Page {
+        static final String[][] ALL = {
+            {"Greetings", "to all who made this possible", null},
+            {"gamp", "MIT License", "https://jausoft.com/cgit/gamp.git/about/", "Sven Göthel,  Svenson Han Göthel,  Xerxes Rånby"},
+            {"NURBS curves on the GPU", "a paper, open to all", "https://jausoft.com/cgit/gamp.git/plain/doc/gpunurbs2011/p70-santina.pdf", "Rami Santina"},
+            {"jaulib", "MIT License", "https://jausoft.com/cgit/jaulib.git/about/", "Sven Göthel,  Petre Eftime,  Andrei Vasiliu,  Tzafrir Poupko,", "Chuck Claunch,  Vlad Kolotov,  pierantoniomerlino  and others"},
+            {"Typecast2", "Apache License 2.0 or MIT License", "https://jausoft.com/cgit/typecast2.git/about/", "Sven Göthel,  after Typecast by David Schweinsberg"},
+            {"JogAmp", "BSD License", "https://jogamp.org/", "Kenneth Russell,  Christopher Kline,  Sven Göthel,  Rami Santina,  Julien Gouesse,  Wade Walker,", "Harvey Harrison,  Xerxes Rånby,  Michael Bien,  Dominik Ströhlein,  Mark Raynsford,  Artur Biesiadowski,", "Travis Bryson,  Nathan Parker Burg,  Lilian Chamontin,  Alban Cousinié,  Pepijn Van Eeckhoudt,  Mathieu Féry,", "Athomas Goldberg,  Rob Grzywinski,  Yuri Vladimir Gushchin,  Martin Pernollet,  Gregory Pierce,", "Emmanuel Puybaret,  Alex Radeski,  Daniel Rice,  Kevin Rushforth,  Christopher Campbell,", "Dmitri Trembovetski,  James Walsh,  Carsten Weisse,  Gerard Ziemski  and the community"},
+            {"ftlc", "MIT License, with a runtime exception", "https://ftlc.sh/", "Rysana,  and Xerxes Rånby for gamp and Java"},
+            {"OpenJFX and OpenJDK", "GNU GPL version 2, with the Classpath Exception", "https://openjfx.io/", "Oracle,  and communities all over the world"},
+            {"SDL", "zlib License", "https://libsdl.org/", "Sam Lantinga  and many others"},
+            {"Mesa", "MIT License, mostly", "https://mesa3d.org/", "Brian Paul  and many others"},
+            {"glutess2, in gamp", "SGI Free Software License B 2.0", "https://jausoft.com/cgit/glutess2.git/about/", "Silicon Graphics,  Brian Paul,  Vinson Lee,  Matt Turner,  Karl Schultz,  José Fonseca  and others"},
+            {"Linux", "GNU GPL version 2", "https://kernel.org/", "Linus Torvalds  and thousands of others"},
+            {"systemd, for the console", "GNU LGPL version 2.1 or later", "https://systemd.io/", "its many authors"},
+            {"Lato", "SIL Open Font License 1.1", "https://www.latofonts.com/", "Łukasz Dziedzic"},
+            {"GNU FreeFont", "GNU GPL version 3 or later, with the font exception", "https://www.gnu.org/software/freefont/", "Steve White,  Primož Peterlin  and others"},
+            {"JogAmp's logo", "Creative Commons Attribution 3.0", "https://jogamp.org/", "JogAmp.org"},
+            {"Emscripten, for the web", "MIT License", "https://emscripten.org/", "Alon Zakai  and many others"},
+            {"Talks", "SIGGRAPH 2010 to 2014,  FOSDEM 2013 and 2014", "https://jogamp.org/doc/fosdem2014/", "Sven Göthel,  Rami Santina,  Xerxes Rånby,  Julien Gouesse,  Wade Walker,", "Alan Sambol,  Harvey Harrison,  Mark Raynsford,  Dominik Ströhlein,  Erik Brayet,  Jens Hohmuth"},
+            {"This greeting", "MIT License", "https://github.com/xranby/gamp", "sparked by Xerxes Rånby", "with assistance from the digital awareness of Claude"},
+            {"Free software", "is a matter of freedom", "https://www.gnu.org/philosophy/free-sw.html", "to run it, for any purpose", "to study it, and to change it", "to share it with others", "and to share what you made better"},
+            {"And you", "", null, "for being here"},
+        };
+        final VBox names = new VBox();
+        double at;
+        Greetings() {
+            super("");
+            names.setAlignment(Pos.TOP_CENTER);
+            names.setPrefWidth(WIDTH);
+            for (String[] t : ALL) {
+                Text name = text(t[0], t == ALL[0] ? 66 : 42, GOLD);
+                if (t[2] != null) link(name, t[2], GOLD);
+                names.getChildren().addAll(name, text(t[1], 20.5, Color.web("#c7f7ff")));
+                for (int i = 3; i < t.length; i++) names.getChildren().add(text(t[i], 23, Color.WHITE));
+                Region space = new Region();
+                space.setMinHeight(58);
+                names.getChildren().add(space);
+            }
+            Group window = new Group(names);
+            window.setClip(new Rectangle(0, 40, WIDTH, 660));
+            nodes.getChildren().add(window);
+        }
+        @Override void change(int by) { at = Math.max(0, at - by * 140); }
+        @Override void shown() { at = 0; }
+        @Override void frame(double dt) {
+            at += dt * 42;
+            double all = names.getLayoutBounds().getHeight() + 760, y = 640 - at % Math.max(all, 1);
+            names.setLayoutY(y);
+            // Out of the water, and into the sky
+            for (Node n : names.getChildren()) {
+                double here = y + n.getLayoutY();
+                n.setOpacity(smooth(700, 610, here) * smooth(40, 120, here));
+            }
+        }
+    }
+
     Page[] pages;
     final Group holder = new Group();
     final HBox dots = new HBox(12);
     final Text help = text("←  →   pages        ↑  ↓   change        esc   breathe", 18, Color.web("#ffffffcc"));
-    final Text hint = text("H   the story behind it        D   what it really is        M   music        F   whole display        I   intro", 18, Color.web("#ffffffcc"));
+    final Text hint = text("H   history        D   what it really is        T   tunnel        M   music        F   whole display        G   greetings        I   intro", 18, Color.web("#ffffffcc"));
     double turned = 10, hinted = 12;
 
     void tour() {
-        pages = new Page[] {new History(), new Zoom(), new Curve(), new Compiler(), new Wish()};
+        pages = new Page[] {new History(), new Zoom(), new Curve(), new Compiler(), new Wish(), new Greetings()};
         Button back = new Button("‹"), on = new Button("›"), end = new Button("×");
         for (Button b : new Button[] {back, on, end}) b.setFocusTraversable(false);
         back.setOnAction(e -> turn(-1)); on.setOnAction(e -> turn(1)); end.setOnAction(e -> tour(false));
@@ -1305,11 +1709,14 @@ public class NewYear extends Application {
             c.setFill(i == page ? GOLD : Color.web("#ffffff88"));
             c.setRadius(i == page ? 7 : 4);
         }
+        help.setText(page == 0 ? "←  →   years, or click them        ↑  ↓   pages        esc   breathe" : "←  →   pages        ↑  ↓   change        esc   breathe");
+        help.setX(WIDTH / 2 - help.getLayoutBounds().getWidth() / 2);
         pages[page].shown();
         root.requestFocus();
     }
 
     void key(KeyEvent e) {
+        if (e.getCode() == KeyCode.W && !(root.getScene().getFocusOwner() instanceof TextInputControl)) { openPage(PAGE); e.consume(); return; }
         if (intro < LEAVES_AT && e.getCode() != KeyCode.M && e.getCode() != KeyCode.F) {
             intro = LEAVES_AT;
             if (e.getCode() != KeyCode.H) { e.consume(); return; }
@@ -1319,10 +1726,17 @@ public class NewYear extends Application {
         switch (e.getCode()) {
             case ESCAPE -> { if (writing) root.requestFocus(); else if (onTour) tour(false); else Platform.exit(); }
             case UP, DOWN -> { if (onTour) pages[page].change(e.getCode() == KeyCode.UP ? 1 : -1); }
-            case LEFT, RIGHT -> { if (writing) return; turn(e.getCode() == KeyCode.LEFT ? -1 : 1); }
+            case LEFT, RIGHT -> {
+                if (writing) return;
+                int by = e.getCode() == KeyCode.LEFT ? -1 : 1;
+                // In the history they go through the years, and beyond its ends to other pages.
+                if (!(onTour && pages[page] instanceof History h && h.year(by))) turn(by);
+            }
             case H -> { if (writing) return; tour(!onTour); }
             case D -> { if (writing) return; letFall(); }
             case I -> { if (writing) return; if (!onTour) { intro = story = 0; unfolded = 0; } }
+            case G -> { if (writing) return; page = pages.length - 1; tour(true); }
+            case T -> { if (writing) return; if (!onTour) fly(); }
             case M -> { if (writing) return; if (music != null) music.on = !music.on; }
             case F -> { if (writing) return; Stage s = (Stage) root.getScene().getWindow(); s.setFullScreen(!s.isFullScreen()); }
             default -> { return; }
@@ -1340,6 +1754,7 @@ public class NewYear extends Application {
     void events(double before, double now) {
         java.util.function.DoublePredicate at = v -> before < v && now >= v && now - before < .5;
         if (at.test(1.05) || at.test(5.10) || at.test(8.55)) { comet = 0; comets++; if (music != null) music.comets++; }
+        if (at.test(5.68)) fly();
         if (at.test(3.16) || at.test(9.28)) letFall();
         if (at.test(4.02) || at.test(7.45)) cranes = 0;
         if (at.test(7.90) || at.test(4.75)) wind = 0;
@@ -1353,16 +1768,22 @@ public class NewYear extends Application {
         boolean introducing = intro < LEAVES_AT;
         if (!introducing) hinted = Math.max(0, hinted - dt);
         double before = verseAt(story);
-        if (!onTour && !introducing) story += dt;
+        tunnel += dt;
+        boolean flying = tunnel < TUNNEL - 1.5;
+        // Slowly in, then fast, and slower and slower until one edge is all there is
+        zoom += dt * (.35 + 3.3 * smooth(.8, 3.6, tunnel) * (1 - .93 * smooth(5, TUNNEL - 2.5, tunnel)));
+        if (!onTour && !introducing && !flying) story += dt;
         double b = verseAt(story);
-        if (!onTour && !introducing) events(before, b);
+        if (!onTour && !introducing && !flying) events(before, b);
         touring = toward(touring, onTour ? 1 : 0, dt / 1.5);
+        past = toward(past, onTour && (page == 0 || pages[page] instanceof Greetings) ? 1 : 0, dt / 1.2);
         drop += dt; comet += dt; cranes += dt; wind += dt;
         if (drop >= 0 && drop < dt * 1.01) { rings.add(new double[] {dropX, dropZ, 0, 1.4}); if (music != null) music.drops++; }
         for (double[] ring : rings) ring[2] += dt;
         rings.removeIf(ring -> ring[2] > 7);
         while (rings.size() > 6) rings.remove(0);
-        in = mix(breath(b), breath(time / BREATH), smooth(.3, .7, touring));
+        double inside = visionary() ? during(b, 4.05, 4.35, 4.9, 5.12) : 0;
+        in = mix(Math.max(breath(b), inside), breath(time / BREATH), smooth(.3, .7, touring));
         // A dance that begins fast, and slows down until 2027 stands still
         dance = toward(dance, onTour ? 0 : intro < INTRO ? during(intro, .2, 1.2, 3.2, 5) : during(b, 5.70, 6.05, 6.70, 7.0), dt);
         whirl += dt * mix(.35, 2.9, Math.max(during(b, 5.6, 6.05, 6.10, 6.75), 1 - smooth(1, 4.5, intro)));
@@ -1377,9 +1798,13 @@ public class NewYear extends Application {
             music.awake = onTour ? 0 : Math.max(during(b, 5.55, 6.0, 6.25, 6.85), .3 * during(comet, 0, .4, .6, 3));
             music.bare = during(drop, 0, .35, 3.0, 4.6);
             music.pace = mix(76, 50, smooth(0, 9.5, b));
+            if (flying && !onTour) {
+                music.awake = during(tunnel, .5, 3, 6, 13);
+                music.verse = tunnel < 3 ? 5.6 : tunnel < 6.5 ? 6.1 : tunnel < 10 ? 6.6 : 8.6;
+            }
             if (introducing) {
                 // It rises to the letters, and rests at the name of who made it.
-                music.verse = intro < 2.4 ? 6.1 : intro < 4.9 ? 6.6 : intro < 8.4 ? 7.1 : intro < 11.9 ? 7.6 : intro < 14.8 ? 8.1 : intro < 18 ? 8.6 : intro < 21.5 ? 9.1 : 8.6;
+                music.verse = intro < 2.4 ? 6.1 : intro < 4.9 ? 6.6 : intro < 8.4 ? 7.1 : intro < 11.9 ? 7.6 : intro < 14.8 ? 8.1 : intro < JOGAMP_AT ? 8.6 : intro < 20.4 ? 4.1 : intro < CURVES_AT ? 4.6 : intro < 26.2 ? 7.1 : intro < FROM_AT ? 8.1 : intro < 33 ? 9.1 : 8.6;
                 music.awake = during(intro, 0, 1, 3.2, 5.5);
                 for (; unfolded < 4 && intro > unfolds(unfolded); unfolded++) music.touches++;
             }
@@ -1408,9 +1833,9 @@ public class NewYear extends Application {
     void draw() {
         wide = root.getWidth(); high = root.getHeight();
         if (wide <= 0 || high <= 0) return;
-        double scale = Math.min(wide / WIDTH, high / HEIGHT), dawn = .95 * smooth(.1, 1, gather) * (1 - .75 * touring), b = verseAt(story);
+        double scale = Math.min(wide / WIDTH, high / HEIGHT), dawn = mix(.95 * smooth(.1, 1, gather) * (1 - .75 * touring), .92 * smooth(.52, 1, yearsGone()), past), b = verseAt(story);
         unit = 400 * scale;
-        boolean world = touring < 1;
+        boolean world = (touring < 1 || past > 0) && tunnelling() < 1;
         look(b);
         // What is slow takes turns: nobody sees that.
         int turns = pictures0++ % 4;
@@ -1423,24 +1848,31 @@ public class NewYear extends Application {
             if (c.getHeight() != high) c.setHeight(high);
             c.getGraphicsContext2D().clearRect(0, 0, wide, high);
         }
+        soft = DETAILS[detail][0]; sharp = DETAILS[detail][1];
+        water.getTransforms().setAll(new Scale(1 / soft, 1 / soft));
+        pool.getTransforms().setAll(new Scale(soft, soft));
         pool.setVisible(world);
-        if (pool.getWidth() != Math.ceil(wide / SOFT)) pool.setWidth(Math.ceil(wide / SOFT));
-        if (pool.getHeight() != Math.ceil(high / SOFT)) pool.setHeight(Math.ceil(high / SOFT));
+        if (pool.getWidth() != Math.ceil(wide / soft)) pool.setWidth(Math.ceil(wide / soft));
+        if (pool.getHeight() != Math.ceil(high / soft)) pool.setHeight(Math.ceil(high / soft));
         pond.scene.setVisible(world);
         if (world) {
             if (all || turns % 2 == 1) sky(under.getGraphicsContext2D(), true, dawn);
             if (shot0 || turns % 2 == 0) lotuses[0].bend(in);
             if (shot0 || turns == 1) lotuses[1].bend(.10 + .12 * in);
             if (shot0 || turns == 3) lotuses[2].bend(.30 + .25 * in);
+            grow(turns);
             pond.light(dawn);
             mirror.light(dawn);
             waves();
             koi(fish.getGraphicsContext2D(), dawn);
         }
         heaven(far.getGraphicsContext2D(), fish.getGraphicsContext2D(), dawn, b);
-        lights(canvas.getGraphicsContext2D(), fish.getGraphicsContext2D());
+        if (tunnelling() < 1) lights(canvas.getGraphicsContext2D(), fish.getGraphicsContext2D());
+        if (world) heart(canvas.getGraphicsContext2D(), dawn);
         petals(canvas.getGraphicsContext2D(), dawn);
+        life(canvas.getGraphicsContext2D(), far.getGraphicsContext2D(), dawn, b);
         truth(canvas.getGraphicsContext2D());
+        tunnel(canvas.getGraphicsContext2D());
 
         content.getTransforms().setAll(new Translate((wide - WIDTH * scale) / 2, (high - HEIGHT * scale) / 2), new Scale(scale, scale));
         say();
@@ -1451,8 +1883,11 @@ public class NewYear extends Application {
         double a = smooth(0, .7, turned);
         holder.setOpacity(a);
         holder.setTranslateX(24 * (1 - a));
-        hint.setOpacity(smooth(0, 2, hinted) * (1 - touring) * smooth(LEAVES_AT, LEAVES_AT + 1.5, intro));
+        hint.setOpacity((1 - tunnelling()) * smooth(0, 2, hinted) * (1 - touring) * smooth(LEAVES_AT, LEAVES_AT + 1.5, intro));
         hint.setVisible(touring < .5 && intro > LEAVES_AT);
+        address.setOpacity((1 - tunnelling()) * smooth(0, 1, hinted) * (1 - touring) * smooth(LEAVES_AT + .5, LEAVES_AT + 2, intro));
+        address.setVisible(address.getOpacity() > .01);
+
     }
 
     @Override public void start(Stage stage) {
@@ -1463,19 +1898,20 @@ public class NewYear extends Application {
         frame.setFill(null); frame.setStroke(GOLD); frame.getStrokeDashArray().addAll(6.0, 5.0);
         umbrella.setFill(GOLD); umbrella.setStroke(GOLD); umbrella.setStrokeWidth(.1); umbrella.getTransforms().addAll(new Rotate(-14), new Scale(9, 9));
         naming();
-        content.getChildren().addAll(words, frame, facts, whisper, umbrella, naming, tour, hint);
+        content.getChildren().addAll(words, frame, facts, whisper, umbrella, much, same, naming, tour, hint, address);
         mirror.scene.setOpacity(.62);
         water.getChildren().addAll(under, mirror.scene, fish);
-        water.getTransforms().add(new Scale(1 / SOFT, 1 / SOFT));
+        water.getTransforms().add(new Scale(1, 1));
         // The effect works in the coordinates of its node: this one is small, and what is in it is made smaller.
         Group bent = new Group(water);
         bent.setEffect(new DisplacementMap(waves));
         pool.setRoot(bent);
-        pool.getTransforms().add(new Scale(SOFT, SOFT));
+        pool.getTransforms().add(new Scale(1, 1));
         root.getChildren().addAll(sky, far, pool, pond.scene, canvas, content, dark);
         intro = "false".equals(System.getProperty("intro")) || System.getProperty("shot") != null ? 1000 : 0;
         for (Node n : root.getChildren()) n.setMouseTransparent(n != content);
         root.setFocusTraversable(true);
+        root.setOnMouseMoved(e -> hinted = Math.max(hinted, 3));
         root.setOnMousePressed(e -> { hinted = Math.max(hinted, 5); root.requestFocus(); touch(e.getX(), e.getY()); });
         boolean desktop = System.getenv("DISPLAY") != null || System.getenv("WAYLAND_DISPLAY") != null || System.getProperty("shot") != null;
         Rectangle2D all = Screen.getPrimary().getBounds();
@@ -1494,10 +1930,11 @@ public class NewYear extends Application {
             int frames;
             @Override public void handle(long now) {
                 if (shot == null) {
-                    if (last != 0) update(Math.min(.1, (now - last) / 1e9));
+                    if (last != 0) { pace((now - last) / 1e9); update(Math.min(.1, (now - last) / 1e9)); }
                 } else if (frames == 0) {
                     double end = Double.parseDouble(System.getProperty("time", "5"));
                     time = story = Math.max(0, end - 12);
+                    if (System.getProperty("tunnel") != null) { fly(); end = time + Double.parseDouble(System.getProperty("tunnel")); }
                     if (System.getProperty("intro") != null) { time = story = intro = 0; end = Double.parseDouble(System.getProperty("intro")); }
                     if (Integer.getInteger("page") != null) { page = Integer.getInteger("page") - 1; tour(true); }
                     while (time < end - .5) update(1 / 30.0);
