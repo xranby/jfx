@@ -119,6 +119,15 @@ int others(void*, SDL_Event* e) {
     return 1;
 }
 
+// The application closes its windows, and then this one. gamp would destroy it at once, while JavaFX draws.
+int filter(void*, SDL_Event* e) {
+    if (e->type == SDL_QUIT || (e->type == SDL_WINDOWEVENT && e->window.event == SDL_WINDOWEVENT_CLOSE)) {
+        if (events.empty() || events.back().type != CLOSED) add(CLOSED);
+        return 0;
+    }
+    return others(nullptr, e);
+}
+
 }  // namespace
 
 extern "C" {
@@ -160,7 +169,7 @@ JNIEXPORT jstring JNICALL Java_com_sun_glass_ui_monocle_GampNative_open(JNIEnv* 
     window->addPointerListener(std::make_shared<Pointer>());
     window->addKeyListener(std::make_shared<Keys>());
     window->addWindowListener(std::make_shared<Win>());
-    SDL_AddEventWatch(others, nullptr);
+    SDL_SetEventFilter(filter, nullptr);
     SDL_StartTextInput();
     // It is for the thread that renders.
     context->releaseContext();
@@ -224,7 +233,7 @@ JNIEXPORT void JNICALL Java_com_sun_glass_ui_monocle_GampNative_setState(JNIEnv*
 }
 
 JNIEXPORT void JNICALL Java_com_sun_glass_ui_monocle_GampNative_close(JNIEnv*, jclass) {
-    SDL_DelEventWatch(others, nullptr);
+    SDL_SetEventFilter(nullptr, nullptr);
     // The thread that renders may still be at it, and uses the context when it ends. So the window goes,
     // but what it has stays until the process ends.
     if (window && window->isValid()) SDL_HideWindow(reinterpret_cast<SDL_Window*>(window->windowHandle()));

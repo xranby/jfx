@@ -39,7 +39,13 @@ class GampPlatform extends NativePlatform {
 
     @Override
     protected NativeCursor createCursor() {
-        return logSelectedCursor(useCursor ? new GampCursor(events) : new NullCursor());
+        // For a touchscreen: no pointer, with -Dgamp.pointer=false, or GAMP_POINTER=hidden as for all that uses gamp.
+        if (!useCursor || !Boolean.parseBoolean(System.getProperty("gamp.pointer", "true"))
+                || "hidden".equals(System.getenv("GAMP_POINTER"))) {
+            events.later(() -> GampNative.showCursor(false));
+            return logSelectedCursor(new NullCursor());
+        }
+        return logSelectedCursor(new GampCursor(events));
     }
 
     @Override

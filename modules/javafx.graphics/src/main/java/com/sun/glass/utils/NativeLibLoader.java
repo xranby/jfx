@@ -245,7 +245,7 @@ public class NativeLibLoader {
             }
             InputStream is = caller.getResourceAsStream(reallib);
             if (is != null) {
-                String fp = cacheLibrary(is, "/" + new File(reallib).getName(), caller);
+                String fp = cacheLibrary(is, reallib, caller);
                 if (load) {
                     System.load(fp);
                     if (verbose) {
@@ -307,7 +307,7 @@ public class NativeLibLoader {
             }
         }
         // we have a cache directory. Add the file here
-        File f = new File(cacheDir, name);
+        File f = new File(cacheDir, new File(name).getName());
         // if it exists, calculate checksum and keep if same as inputstream.
         boolean write = true;
         if (f.exists()) {

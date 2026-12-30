@@ -61,6 +61,10 @@ public class PlatformUtil {
             // Monocle on a window of gamp's: see com.sun.glass.ui.monocle.GampPlatform
             type = "monocle";
             if (System.getProperty("monocle.platform") == null) System.setProperty("monocle.platform", "Gamp");
+            // As JavaFX's embedded builds have it: windows are drawn where they are, and all of them in their order.
+            for (String property : new String[] {"use.egl", "use.gles2", "doNativeComposite"}) {
+                if (System.getProperty(property) == null) System.setProperty(property, "true");
+            }
             // Subpixels take two passes for each text, and need a display that is not turned.
             if (System.getProperty("prism.lcdtext") == null) System.setProperty("prism.lcdtext", "false");
             // The memory of a Raspberry Pi's GPU is the computer's.

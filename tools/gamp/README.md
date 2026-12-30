@@ -45,6 +45,7 @@ A Raspberry Pi with 64-bit Debian 13 needs these packages beside Java 25:
 | `glass.platform`        | `gamp` is the default on Linux; `gtk` is JavaFX's own, if it was built too    |
 | `gamp.geometry`         | a screen of that size, such as `800x480`, and not the first stage's window     |
 | `gamp.fullscreen`       | `true` covers the display on a desktop                                        |
+| `gamp.pointer`          | `false` hides the mouse pointer, for a touchscreen; so does `GAMP_POINTER=hidden` in the environment |
 | `gamp.title`            | of the window                                                                 |
 | `gamp.dpi`, `gamp.scale`| 96 and 1: what JavaFX is told of the display                                  |
 | `gamp.text`             | `false` for text by FreeType's bitmaps                                        |
@@ -52,6 +53,11 @@ A Raspberry Pi with 64-bit Debian 13 needs these packages beside Java 25:
 | `gamp.text.verbose`     | tells how each glyph is drawn                                                 |
 | `prism.lcdtext`         | is `false` here                                                               |
 | `prism.maxvram`         | is `128m` on arm64                                                            |
+
+## Input without a desktop
+
+Keyboard, mouse, touchpad and touchscreen work for whoever has logged in on the console, by systemd's logind, and for
+root and the group `input`. Control-Alt-Backspace ends the application, as Control-C does not reach the terminal then.
 
 ## Test
 
