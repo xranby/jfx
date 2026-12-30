@@ -22,6 +22,7 @@
 #include <dlfcn.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <deque>
 #include <string>
@@ -40,12 +41,21 @@ using namespace gamp::render::gl;
 namespace {
 
 // As in GampNative.java.
-enum : jint { MOUSE_MOVE = 1, MOUSE_PRESS, MOUSE_RELEASE, WHEEL, KEY_PRESS, KEY_RELEASE, CLOSED, FOCUS, TOUCH_DOWN, TOUCH_MOVE, TOUCH_UP, TYPED, RESIZED };
+enum : jint { MOUSE_MOVE = 1, MOUSE_PRESS, MOUSE_RELEASE, WHEEL, KEY_PRESS, KEY_RELEASE, CLOSED, FOCUS, TOUCH_DOWN, TOUCH_MOVE, TOUCH_UP, TYPED, RESIZED, REPAINT };
 struct Event { jint type, a, b, c; };
 
 std::deque<Event> events;  // only the thread of the window uses it
 WindowSRef window;
 GLContextSRef context;
+
+// On a console SDL makes another surface after each change of the window, and that only in the next swap: what was
+// drawn for it is lost. Then all has to be drawn again. The swaps are another thread's than the changes and events.
+std::atomic_bool changed = false, lost = false;
+
+void window_changed() {
+    const char* driver = SDL_GetCurrentVideoDriver();
+    if (driver && !strcmp(driver, "KMSDRM")) changed = true;
+}
 
 SDL_Window* sdl_window() {
     return window && window->isValid() ? reinterpret_cast<SDL_Window*>(window->windowHandle()) : nullptr;
@@ -53,7 +63,7 @@ SDL_Window* sdl_window() {
 
 void add(jint type, jint a = 0, jint b = 0, jint c = 0) {
     // Of moves in a row the last tells all, and of sizes.
-    if ((type == MOUSE_MOVE || type == RESIZED) && !events.empty() && events.back().type == type) events.pop_back();
+    if ((type == MOUSE_MOVE || type == RESIZED || type == REPAINT) && !events.empty() && events.back().type == type) events.pop_back();
     events.push_back({type, a, b, c});
 }
 
@@ -103,6 +113,8 @@ int others(void*, SDL_Event* e) {
                 window->setSurfaceSize({width, height});
                 add(RESIZED, width, height);
             }
+            // As when the console is seen again: what was drawn meanwhile was not shown.
+            if (e->window.event == SDL_WINDOWEVENT_EXPOSED) add(REPAINT);
             break;
         case SDL_TEXTINPUT:
             for (const unsigned char* s = reinterpret_cast<const unsigned char*>(e->text.text); *s; ) {
@@ -171,6 +183,7 @@ JNIEXPORT jstring JNICALL Java_com_sun_glass_ui_monocle_GampNative_open(JNIEnv* 
     window->addWindowListener(std::make_shared<Win>());
     SDL_SetEventFilter(filter, nullptr);
     SDL_StartTextInput();
+    window_changed();
     // It is for the thread that renders.
     context->releaseContext();
     return nullptr;
@@ -187,6 +200,7 @@ JNIEXPORT jint JNICALL Java_com_sun_glass_ui_monocle_GampNative_waitEvents(JNIEn
         else SDL_Delay(Uint32(std::min(milliseconds, 8)));
         gamp::handle_events();
     }
+    if (lost.exchange(false)) add(REPAINT);
     const jint fields = 4, room = env->GetArrayLength(into) / fields;
     jint n = 0;
     for (; n < room && !events.empty(); ++n, events.pop_front())
@@ -206,6 +220,7 @@ JNIEXPORT void JNICALL Java_com_sun_glass_ui_monocle_GampNative_setSize(JNIEnv*,
     if (was_width == width && was_height == height) return;
     SDL_SetWindowSize(w, width, height);
     SDL_SetWindowPosition(w, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    window_changed();
 }
 
 JNIEXPORT void JNICALL Java_com_sun_glass_ui_monocle_GampNative_setTitle(JNIEnv* env, jclass, jstring jtitle) {
@@ -230,6 +245,7 @@ JNIEXPORT void JNICALL Java_com_sun_glass_ui_monocle_GampNative_setState(JNIEnv*
         case 4: SDL_SetWindowResizable(w, SDL_TRUE); break;
         default: break;
     }
+    window_changed();
 }
 
 JNIEXPORT void JNICALL Java_com_sun_glass_ui_monocle_GampNative_close(JNIEnv*, jclass) {
@@ -249,7 +265,12 @@ JNIEXPORT jboolean JNICALL Java_com_sun_glass_ui_monocle_GampNative_makeCurrent(
 }
 
 JNIEXPORT jboolean JNICALL Java_com_sun_glass_ui_monocle_GampNative_swapBuffers(JNIEnv*, jclass) {
-    return window && window->surfaceSwap();
+    const bool was_changed = changed.exchange(false);
+    if (!window || !window->isValid()) return false;
+    const bool shown = window->surfaceSwap();
+    // Not shown is what another console hides. All is drawn again when this one is back.
+    if (was_changed) (shown ? lost : changed) = true;
+    return true;
 }
 
 JNIEXPORT jlong JNICALL Java_com_sun_glass_ui_monocle_GampNative_glLibrary(JNIEnv*, jclass) {

@@ -33,7 +33,7 @@ final class GampNative {
     /** What {@link #waitEvents} writes, FIELDS numbers for each. */
     static final int MOUSE_MOVE = 1, MOUSE_PRESS = 2, MOUSE_RELEASE = 3, WHEEL = 4,
                      KEY_PRESS = 5, KEY_RELEASE = 6, CLOSED = 7, FOCUS = 8,
-                     TOUCH_DOWN = 9, TOUCH_MOVE = 10, TOUCH_UP = 11, TYPED = 12, RESIZED = 13;
+                     TOUCH_DOWN = 9, TOUCH_MOVE = 10, TOUCH_UP = 11, TYPED = 12, RESIZED = 13, REPAINT = 14;
     static final int FIELDS = 4;
 
     private GampNative() {}

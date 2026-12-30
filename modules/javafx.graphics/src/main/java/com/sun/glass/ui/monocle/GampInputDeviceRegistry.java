@@ -110,6 +110,7 @@ class GampInputDeviceRegistry extends InputDeviceRegistry {
                 input.setState(touch);
             }
             case GampNative.RESIZED -> platform.resized(a, b);
+            case GampNative.REPAINT -> MonocleWindowManager.getInstance().repaintAll();
             case GampNative.CLOSED -> {
                 for (Window window : Window.getWindowsClone()) {
                     if (window instanceof MonocleWindow w) w.notifyClose();
