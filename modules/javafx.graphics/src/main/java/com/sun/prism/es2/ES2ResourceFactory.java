@@ -189,6 +189,10 @@ public class ES2ResourceFactory extends BaseShaderFactory {
                     // seems to be broken so we will defer use of this extension
                     // until we fix JDK-8092380.
 //                        || glFactory.isGLExtensionSupported("GL_OES_texture_float")
+                    // With gamp they work, if they can be filtered as well.
+                        || ("Gamp".equals(System.getProperty("monocle.platform"))
+                            && glFactory.isGLExtensionSupported("GL_OES_texture_float")
+                            && glFactory.isGLExtensionSupported("GL_OES_texture_float_linear"))
                         ;
             case BYTE_APPLE_422:
                 return glFactory.isGLExtensionSupported("GL_APPLE_ycbcr_422");

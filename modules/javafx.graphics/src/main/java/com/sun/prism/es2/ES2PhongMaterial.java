@@ -99,8 +99,9 @@ class ES2PhongMaterial extends BasePhongMaterial {
                     continue;
                 }
             }
-            // Enable mipmap if platform isn't embedded and map is diffuse or self illum
-            boolean useMipmap = (!PlatformUtil.isEmbedded()) && (i == PhongMaterial.DIFFUSE || i == PhongMaterial.SELF_ILLUM);
+            // Enable mipmap if platform isn't embedded and map is diffuse or self illum.
+            // OpenGL ES has no GL_GENERATE_MIPMAP, and no texture at all would come of it.
+            boolean useMipmap = (!PlatformUtil.isEmbedded()) && ES2Pipeline.glFactory.isGL2() && (i == PhongMaterial.DIFFUSE || i == PhongMaterial.SELF_ILLUM);
             texture = setupTexture(maps[i], useMipmap);
             maps[i].setTexture(texture);
             maps[i].setDirty(false);
