@@ -332,17 +332,18 @@ JNIEXPORT jint JNICALL Java_com_sun_prism_es2_CurveText_nOutline(JNIEnv* env, jc
         std::vector<Corner> contour;
         auto close = [&] {
             edge(startx, starty);
-            if (contour.size() > 1 && contour.back().on && contour.back().x == startx && contour.back().y == starty) contour.pop_back();
-            if (contour.size() >= 3) {
+            // Closed here, for closePath() gives the list of points one of its own to add, which is lost if the list grows.
+            if (!contour.empty() && (!contour.back().on || contour.back().x != startx || contour.back().y != starty))
+                contour.push_back({startx, starty, true});
+            if (contour.size() > 3) {
                 shape.moveTo(contour[0].x, contour[0].y, 0);
                 for (size_t k = 1; k < contour.size(); ++k) {
                     const Corner& c1 = contour[k];
                     if (c1.on) {
                         shape.lineTo(c1.x, c1.y, 0);
                     } else {
-                        const Corner c2 = k + 1 < contour.size() ? contour[k + 1] : contour[0];
+                        const Corner& c2 = contour[++k];
                         shape.quadTo(c1.x, c1.y, 0, c2.x, c2.y, 0);
-                        ++k;
                     }
                 }
                 shape.closePath();
