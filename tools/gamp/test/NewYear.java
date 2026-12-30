@@ -31,6 +31,7 @@ import javafx.stage.*;
  * One page compiles a formula with ftlc, and calls it by Java's foreign functions. ftlc is found by -Dftlc=FILE, the environment
  * variable FTLC, in gamp's directory above this one, or on the PATH.
  *
+ * It begins with what gamp is: any key goes on from there, and I shows that again. -Dintro=false begins at the pond.
  * -Dquiet=true is without music.
  * -Dshot=FILE [-Dtime=SECONDS] [-Dpage=N] writes a picture, and ends.
  */
@@ -88,7 +89,9 @@ public class NewYear extends Application {
 
     double time, story, touring, gather, live, in, dance, whirl, beside;
     double drop = 1000, comet = 1000, cranes = 1000, wind = 1000, dropX, dropZ;
-    int comets, drops = 1;
+    int comets, drops = 1, unfolded;
+    double intro;
+    static final double LEAVES_AT = 17.5, INTRO = 21;
     boolean onTour;
     int page;
 
@@ -135,7 +138,7 @@ public class NewYear extends Application {
         eyeY = 1.45 - .62 * during(b, 3.9, 4.8, 5.2, 6.2) + .55 * during(b, 2.6, 3.2, 3.6, 4.4) + .04 * in;
         eyeX = close * Math.sin(about); eyeZ = close * Math.cos(about);
         turn = -about;
-        pitch = mix(Math.atan2(.86 + .10 * gather - eyeY, close), .62, up);
+        pitch = mix(Math.atan2(.86 + .10 * gather - eyeY, close) + .47 * smooth(1.4, 4.6, intro) * (1 - smooth(LEAVES_AT - .5, INTRO + 1.5, intro)), .62, up);
         for (Pond p : new Pond[] {pond, mirror}) p.look();
     }
 
@@ -414,18 +417,45 @@ public class NewYear extends Application {
     //
 
     final double[] homeX = new double[LIGHTS], homeY = new double[LIGHTS], homeZ = new double[LIGHTS], goalX = new double[LIGHTS], goalY = new double[LIGHTS],
-            seed = new double[LIGHTS], seed2 = new double[LIGHTS];
+            seed = new double[LIGHTS], seed2 = new double[LIGHTS], nameX = new double[LIGHTS], nameY = new double[LIGHTS];
     final double[][] stars = new double[420][];
 
     /** Where the lights live, and where in 2027 they go. */
     void scatter() {
-        SnapshotParameters clear = new SnapshotParameters();
-        clear.setFill(Color.WHITE);
+        Random random = new Random(LIGHTS);
         // Small spaces, for the digits are not to touch.
         HBox digits = new HBox(18);
         for (char c : "2027".toCharArray()) digits.getChildren().add(text("" + c, 400, Color.BLACK));
-        new Scene(digits);
-        WritableImage image = digits.snapshot(clear, null);
+        List<double[]> goals = places(digits, 0, random), homes = new ArrayList<>();
+        Group name = new Group();
+        for (int i = 0; i < 4; i++) name.getChildren().add(title(i, Color.BLACK));
+        // As large as the letters are shown, in units, and where: their middle is not that of their columns.
+        double aside = name.getLayoutBounds().getCenterX() / 400;
+        List<double[]> letters = places(name, 1 / 400.0, random);
+        for (int i = 0; i < LIGHTS; i++) {
+            double up = random.nextDouble(), away = random.nextDouble();
+            homes.add(new double[] {(random.nextDouble() * 2 - 1) * (2.6 + 3.4 * away), .08 + 2.3 * up * up * up, 2.4 - 9 * away});
+        }
+        // From left to right, so that few need to cross.
+        Comparator<double[]> order = Comparator.comparingDouble(p -> p[0]);
+        goals.sort(order);
+        letters.sort(order);
+        homes.sort(order);
+        for (int i = 0; i < LIGHTS; i++) {
+            homeX[i] = homes.get(i)[0]; homeY[i] = homes.get(i)[1]; homeZ[i] = homes.get(i)[2];
+            goalX[i] = goals.get(i)[0]; goalY[i] = goals.get(i)[1];
+            nameX[i] = letters.get(i)[0] + aside; nameY[i] = letters.get(i)[1];
+            seed[i] = random.nextDouble(); seed2[i] = random.nextDouble();
+        }
+        for (int i = 0; i < stars.length; i++) stars[i] = new double[] {(random.nextDouble() * 2 - 1) * 1.6, .06 + 1.5 * random.nextDouble(), random.nextDouble()};
+    }
+
+    /** As many places in what is drawn as there are lights, about its middle. With a scale of 0 it is made 2.3 wide. */
+    static List<double[]> places(Parent what, double scale, Random random) {
+        SnapshotParameters clear = new SnapshotParameters();
+        clear.setFill(Color.WHITE);
+        new Scene(what);
+        WritableImage image = what.snapshot(clear, null);
         int w = (int) image.getWidth(), h = (int) image.getHeight();
         PixelReader pixels = image.getPixelReader();
         List<double[]> ink = new ArrayList<>();
@@ -435,9 +465,9 @@ public class NewYear extends Application {
             top = Math.min(top, y);
             bottom = Math.max(bottom, y);
         }
-        Random random = new Random(LIGHTS);
-        List<double[]> goals = new ArrayList<>(), homes = new ArrayList<>();
-        double scale = 2.3 / w, middle = (top + bottom) / 2;
+        List<double[]> goals = new ArrayList<>();
+        if (scale == 0) scale = 2.3 / w;
+        double middle = (top + bottom) / 2;
         for (int i = 0; i < LIGHTS; i++) {
             // Of some places the one that is farthest from all others.
             double[] best = null;
@@ -449,19 +479,8 @@ public class NewYear extends Application {
                 if (near > most) { most = near; best = new double[] {x, y}; }
             }
             goals.add(best != null ? best : new double[2]);
-            double up = random.nextDouble(), away = random.nextDouble();
-            homes.add(new double[] {(random.nextDouble() * 2 - 1) * (2.6 + 3.4 * away), .08 + 2.3 * up * up * up, 2.4 - 9 * away});
         }
-        // From left to right, so that few need to cross.
-        Comparator<double[]> order = Comparator.comparingDouble(p -> p[0]);
-        goals.sort(order);
-        homes.sort(order);
-        for (int i = 0; i < LIGHTS; i++) {
-            homeX[i] = homes.get(i)[0]; homeY[i] = homes.get(i)[1]; homeZ[i] = homes.get(i)[2];
-            goalX[i] = goals.get(i)[0]; goalY[i] = goals.get(i)[1];
-            seed[i] = random.nextDouble(); seed2[i] = random.nextDouble();
-        }
-        for (int i = 0; i < stars.length; i++) stars[i] = new double[] {(random.nextDouble() * 2 - 1) * 1.6, .06 + 1.5 * random.nextDouble(), random.nextDouble()};
+        return goals;
     }
 
     void dot(GraphicsContext g, Image image, double x, double y, double size, double alpha) {
@@ -471,6 +490,8 @@ public class NewYear extends Application {
     }
 
     void lights(GraphicsContext g, GraphicsContext low) {
+        boolean named = intro < LEAVES_AT + 1.7;
+        double there = introduced();
         for (int i = 0; i < LIGHTS; i++) {
             double a = seed[i], b = seed2[i];
             double x = homeX[i] + .30 * Math.sin(time * (.13 + .10 * b) + a * 40) + .08 * Math.sin(time * .9 + b * 50);
@@ -483,15 +504,21 @@ public class NewYear extends Application {
                 y = mix(y, .85 + .50 * Math.sin(along * 3) + thick * Math.cos(b * 71 + whirl), joins);
                 z = mix(z, Math.sin(along) * (1.45 + .35 * Math.cos(along * 3)) + thick * Math.sin(b * 53 - whirl), joins);
             }
-            double k = smooth(0, 1, gather * 1.7 - a * .7), way = k * (1 - k);
+            double k = named ? 0 : smooth(0, 1, gather * 1.7 - a * .7), way = k * (1 - k), n = named ? smooth(0, 1, there * 1.7 - a * .7) : 0;
             x = mix(x, goalX[i] * 1.40 + .012 * Math.sin(time * 1.7 + a * 60), k) + way * 1.6 * Math.sin(5 * k + a * 6.3);
             y = mix(y, goalY[i] * 1.40 + 1.98, k) + way * 1.1 * Math.cos(4 * k + b * 6.3);
             z = mix(z, -2.5, k) + way * 1.2 * Math.sin(3 * k + b * 6.3);
-            double glow = Math.pow(.5 + .5 * Math.sin(time * (.45 + .8 * b) + a * 60), 3), near = Math.max(Math.max(k, live), dance * .75);
+            double glow = Math.pow(.5 + .5 * Math.sin(time * (.45 + .8 * b) + a * 60), 3), near = Math.max(Math.max(Math.max(k, n), live), dance * .75);
             double alpha = mix(.06 + .94 * glow, .70 + .30 * glow, near) * (live > 0 ? 1 : 1 - .65 * touring);
             boolean bare = live == 0 && unreal(Math.hypot(x - dropX, z - dropZ) + y * .7) > .5;
             boolean seen = project(x, y, z);
-            double px = at[0], py = at[1], size = unit * mix((.050 + .045 * a) / Math.max(at[2] * .40, .3), mix(.036, .028, live), near);
+            double px = at[0], py = at[1], size = unit * mix((.050 + .045 * a) / Math.max(at[2] * .40, .3), mix(.036, .028, Math.max(live, n)), near);
+            if (n > 0) {
+                double swirl = n * (1 - n) * unit;
+                px = mix(seen ? px : wide / 2, wide / 2 + unit * nameX[i], n) + swirl * .9 * Math.sin(5 * n + a * 6.3);
+                py = mix(seen ? py : high / 2, high / 2 - unit * (nameY[i] + LETTERS_Y), n) + swirl * .6 * Math.cos(4 * n + b * 6.3);
+                seen = true;
+            }
             if (live > 0 && flow.has) {
                 px = mix(seen ? px : wide / 2, wide / 2 + unit * (.70 + .70 * flow.x(i)), live);
                 py = mix(seen ? py : high / 2, high / 2 + unit * (.02 - .70 * flow.y(i)), live);
@@ -688,6 +715,101 @@ public class NewYear extends Application {
         }
     }
 
+    //
+    // The intro: gamp's name, what it means by its README, and who made it
+    //
+
+    static final String[][] MEANINGS = {{"G", "Graphics", "curves and light, by the GPU"}, {"A", "Audio", "what one hears"}, {"M", "Multimedia", "pictures that move"}, {"P", "Processing", "of data, and with AI"}};
+    static final Color[] LETTER_COLORS = {TEAL, GOLD, ROSE, VIOLET};
+    static final double LETTERS_Y = .52;
+    static double column(int i) { return (i - 1.5) * .76 * 400; }
+    static double unfolds(int i) { return 6 + 1.45 * i; }
+
+    /** A letter of the name, with its middle at its place */
+    static Text title(int i, Paint fill) {
+        Text t = new Text(MEANINGS[i][0]);
+        t.setFont(Font.font("Sans", FontWeight.BOLD, 345));
+        t.setFill(fill);
+        t.setTextOrigin(VPos.BASELINE);
+        t.setX(column(i) - t.getLayoutBounds().getWidth() / 2);
+        t.setY(126);
+        return t;
+    }
+    /** How much the lights are the letters */
+    double introduced() { return smooth(2.2, 4.9, intro) * (1 - smooth(LEAVES_AT - .6, LEAVES_AT + 1.6, intro)); }
+
+    final Group naming = new Group(), maker = new Group();
+    final Text[] big = new Text[4], bones = new Text[4], word = new Text[4], more = new Text[4];
+    final Rectangle dark = new Rectangle();
+
+    static Text middle(String s, double size, Color c, double x, double y) {
+        Text t = text(s, size, c);
+        t.setX(x - t.getLayoutBounds().getWidth() / 2);
+        t.setY(y);
+        return t;
+    }
+
+    void naming() {
+        for (int i = 0; i < 4; i++) {
+            Color c = LETTER_COLORS[i];
+            // Lighter towards the top, as glass is before the sky
+            big[i] = title(i, new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE, new Stop(0, c.interpolate(Color.WHITE, .25)), new Stop(1, c.interpolate(Color.web("#0d0d30"), .62))));
+            big[i].setEffect(new DropShadow(38, c.deriveColor(0, 1, 1, .75)));
+            big[i].setCache(true);
+            bones[i] = title(i, null);
+            bones[i].setStroke(c.interpolate(Color.WHITE, .3)); bones[i].setStrokeWidth(2);
+            bones[i].getStrokeDashArray().addAll(14.0, 9.0);
+            word[i] = middle(MEANINGS[i][1], 42, Color.WHITE, column(i), 192);
+            more[i] = middle(MEANINGS[i][2], 17.5, c.interpolate(Color.WHITE, .35), column(i), 229);
+            naming.getChildren().addAll(bones[i], big[i], word[i], more[i]);
+        }
+        Path sign = new Path(umbrella.getElements().stream().map(NewYear::copy).toList());
+        sign.setFill(GOLD); sign.setStroke(GOLD); sign.setStrokeWidth(.08);
+        sign.getTransforms().addAll(new Translate(0, 298), new Rotate(-14), new Scale(20, 20));
+        Text jausoft = middle("J a u s o f t", 64, GOLD, 0, 408);
+        maker.getChildren().addAll(sign, middle("created by", 22, Color.web("#ffffffcc"), 0, 346), jausoft, middle("Göthel Software", 23, Color.WHITE, 0, 452),
+                middle("https://jausoft.com/cgit/gamp.git/about/", 21, TEAL, 0, 492));
+        naming.getChildren().add(maker);
+        naming.setLayoutX(WIDTH / 2); naming.setLayoutY(HEIGHT / 2 - LETTERS_Y * 400);
+        naming.setMouseTransparent(true);
+        dark.setMouseTransparent(true);
+    }
+    static PathElement copy(PathElement e) {
+        return switch (e) {
+            case MoveTo m -> new MoveTo(m.getX(), m.getY());
+            case LineTo l -> new LineTo(l.getX(), l.getY());
+            case QuadCurveTo q -> new QuadCurveTo(q.getControlX(), q.getControlY(), q.getX(), q.getY());
+            default -> new ClosePath();
+        };
+    }
+
+    void introduce() {
+        double t = intro, leave = smooth(LEAVES_AT - .5, LEAVES_AT + 1, t), there = (1 - leave) * (1 - touring);
+        dark.setWidth(wide); dark.setHeight(high);
+        dark.setOpacity(1 - smooth(0, 1.6, t));
+        dark.setVisible(dark.getOpacity() > 0);
+        naming.setVisible(there > 0);
+        if (there <= 0) return;
+        naming.setOpacity(there);
+        for (int i = 0; i < 4; i++) {
+            double own = i * .16, said = smooth(unfolds(i), unfolds(i) + .9, t);
+            // Each comes forward in its turn.
+            double turn = during(t, unfolds(i) - .2, unfolds(i) + .4, unfolds(i) + .9, unfolds(i) + 2), size = (1 + .10 * turn) * (1 + .25 * leave);
+            double full = smooth(4.9 + own, 6.1 + own, t);
+            for (Text l : new Text[] {big[i], bones[i]}) { l.setScaleX(size); l.setScaleY(size); l.setTranslateY(-16 * turn - 5 * Math.sin(t * .9 + i)); }
+            big[i].setOpacity(full * .95);
+            bones[i].setOpacity(smooth(3.9 + own, 4.6 + own, t) * (1 - full));
+            bones[i].setStrokeDashOffset(-t * 30);
+            word[i].setOpacity(said * (.72 + .28 * turn)); word[i].setTranslateY(20 * (1 - said));
+            more[i].setOpacity(.9 * smooth(unfolds(i) + .5, unfolds(i) + 1.3, t));
+        }
+        for (int i = 0; i < maker.getChildren().size(); i++) {
+            double k = smooth(12.6 + .3 * i, 13.8 + .3 * i, t);
+            maker.getChildren().get(i).setOpacity(k);
+            maker.getChildren().get(i).setTranslateY(12 * (1 - k));
+        }
+    }
+
     final VBox facts = new VBox(6);
     final Rectangle frame = new Rectangle();
     void facts() {
@@ -783,10 +905,11 @@ public class NewYear extends Application {
             n.setTranslateY((1 - come) * 22 - go * 18);
             n.setRotate((1 - come) * (i % 2 == 0 ? 14 : -14));
         }
-        words.setOpacity(1 - touring);
+        double calm = (1 - touring) * smooth(LEAVES_AT, LEAVES_AT + 1.5, intro);
+        words.setOpacity(calm);
         words.setLayoutX(WIDTH / 2);
         words.setLayoutY(whole ? 706 : 716);
-        double a = smooth(.10, .25, t) * (1 - smooth(.88, .98, t)) * (1 - smooth(0, 1, hinted)) * (1 - touring);
+        double a = smooth(.10, .25, t) * (1 - smooth(.88, .98, t)) * (1 - smooth(0, 1, hinted)) * calm;
         whisper.setX(1240 - whisper.getLayoutBounds().getWidth()); whisper.setY(776);
         umbrella.setLayoutX(whisper.getX() - 22); umbrella.setLayoutY(771);
         whisper.setOpacity(a); umbrella.setOpacity(a);
@@ -828,12 +951,14 @@ public class NewYear extends Application {
 
     class History extends Page {
         static final String[][] MOMENTS = {
+            m("1998", "Java meets OpenGL", "Sven Göthel writes GL4Java, his diploma thesis:", "native 3D graphics for Java programs."),
+            m("2007", "An early JavaFX", "At Sun Microsystems he works on an experimental JavaFX, drawn by the", "graphics hardware. Its windows live on in JOGL, and then in JogAmp."),
             m("December 2008", "JavaFX 1.0", "Rich pictures for Java, at first", "with a script language of its own."),
-            m("2011", "JavaFX 2.0", "It is all Java now, and becomes", "open source: OpenJFX."),
-            m("2011", "Curves on the GPU", "Rami Santina describes how to draw NURBS shapes", "that are sharp at any size. JogAmp's Graph uses it."),
-            m("10 May 2024", "gamp begins", "Sven Göthel brings what JogAmp does to C++", "and WebAssembly."),
+            m("2011", "Open, and with curves", "JavaFX 2 is all Java, and becomes open source. Rami Santina describes", "NURBS curves on the GPU: JogAmp draws its letters that way since."),
+            m("February 2023", "Java on bare metal", "Sven wishes for a new start of Java on the desktop, and on devices without", "one. Xerxes Rånby shows it on a Raspberry Pi 4, with no windows below it."),
+            m("10 May 2024", "gamp begins", "What JogAmp does for Java, in C++", "and for WebAssembly."),
             m("29 December 2026", "ftlc compiles Java", "The Faster Than Light Compiler builds OpenJDK 25,", "and is the JIT compiler inside it."),
-            m("30 December 2026", "JavaFX on gamp", "Window, keys, touch and the curves of this text", "come from gamp, on a desktop or a bare console."),
+            m("30 December 2026", "The circle closes", "JavaFX runs on gamp: its windows, keys, touch and the curves of this text.", "It took almost twenty years, and many friends."),
             m("2027", "You are here", "All that came before made this moment possible.", "What comes next is not written yet."),
         };
         final Slider slider = new Slider(0, MOMENTS.length - 1, 0);
@@ -1138,7 +1263,7 @@ public class NewYear extends Application {
     final Group holder = new Group();
     final HBox dots = new HBox(12);
     final Text help = text("←  →   pages        ↑  ↓   change        esc   breathe", 18, Color.web("#ffffffcc"));
-    final Text hint = text("H   the story behind it        D   what it really is        M   music        F   whole display", 18, Color.web("#ffffffcc"));
+    final Text hint = text("H   the story behind it        D   what it really is        M   music        F   whole display        I   intro", 18, Color.web("#ffffffcc"));
     double turned = 10, hinted = 12;
 
     void tour() {
@@ -1175,6 +1300,10 @@ public class NewYear extends Application {
     }
 
     void key(KeyEvent e) {
+        if (intro < LEAVES_AT && e.getCode() != KeyCode.M && e.getCode() != KeyCode.F) {
+            intro = LEAVES_AT;
+            if (e.getCode() != KeyCode.H) { e.consume(); return; }
+        }
         hinted = Math.max(hinted, 5);
         boolean writing = root.getScene().getFocusOwner() instanceof TextInputControl;
         switch (e.getCode()) {
@@ -1183,6 +1312,7 @@ public class NewYear extends Application {
             case LEFT, RIGHT -> { if (writing) return; turn(e.getCode() == KeyCode.LEFT ? -1 : 1); }
             case H -> { if (writing) return; tour(!onTour); }
             case D -> { if (writing) return; letFall(); }
+            case I -> { if (writing) return; if (!onTour) { intro = story = 0; unfolded = 0; } }
             case M -> { if (writing) return; if (music != null) music.on = !music.on; }
             case F -> { if (writing) return; Stage s = (Stage) root.getScene().getWindow(); s.setFullScreen(!s.isFullScreen()); }
             default -> { return; }
@@ -1209,11 +1339,13 @@ public class NewYear extends Application {
     void update(double dt) {
         time += dt;
         turned += dt;
-        hinted = Math.max(0, hinted - dt);
+        intro += dt;
+        boolean introducing = intro < LEAVES_AT;
+        if (!introducing) hinted = Math.max(0, hinted - dt);
         double before = verseAt(story);
-        if (!onTour) story += dt;
+        if (!onTour && !introducing) story += dt;
         double b = verseAt(story);
-        if (!onTour) events(before, b);
+        if (!onTour && !introducing) events(before, b);
         touring = toward(touring, onTour ? 1 : 0, dt / 1.5);
         drop += dt; comet += dt; cranes += dt; wind += dt;
         if (drop >= 0 && drop < dt * 1.01) { rings.add(new double[] {dropX, dropZ, 0, 1.4}); if (music != null) music.drops++; }
@@ -1222,8 +1354,8 @@ public class NewYear extends Application {
         while (rings.size() > 6) rings.remove(0);
         in = mix(breath(b), breath(time / BREATH), smooth(.3, .7, touring));
         // A dance that begins fast, and slows down until 2027 stands still
-        dance = toward(dance, onTour ? 0 : during(b, 5.70, 6.05, 6.70, 7.0), dt);
-        whirl += dt * mix(.35, 2.9, during(b, 5.6, 6.05, 6.10, 6.75));
+        dance = toward(dance, onTour ? 0 : intro < INTRO ? during(intro, .2, 1.2, 3.2, 5) : during(b, 5.70, 6.05, 6.70, 7.0), dt);
+        whirl += dt * mix(.35, 2.9, Math.max(during(b, 5.6, 6.05, 6.10, 6.75), 1 - smooth(1, 4.5, intro)));
         gather = toward(gather, onTour ? 0 : during(b, 6.42, 6.97, 9.30, 9.95), dt / 2);
         boolean flowing = onTour && pages[page] instanceof Compiler && flow.now != null;
         live = toward(live, flowing ? 1 : 0, dt / 1.5);
@@ -1235,10 +1367,17 @@ public class NewYear extends Application {
             music.awake = onTour ? 0 : Math.max(during(b, 5.55, 6.0, 6.25, 6.85), .3 * during(comet, 0, .4, .6, 3));
             music.bare = during(drop, 0, .35, 3.0, 4.6);
             music.pace = mix(76, 50, smooth(0, 9.5, b));
+            if (introducing) {
+                // It rises to the letters, and rests at the name of who made it.
+                music.verse = intro < 2.4 ? 6.1 : intro < 4.9 ? 6.6 : intro < 8.4 ? 7.1 : intro < 11.9 ? 7.6 : intro < 14.8 ? 8.1 : 8.6;
+                music.awake = during(intro, 0, 1, 3.2, 5.5);
+                for (; unfolded < 4 && intro > unfolds(unfolded); unfolded++) music.touches++;
+            }
         }
     }
 
     void touch(double x, double y) {
+        if (intro < LEAVES_AT) { intro = LEAVES_AT; return; }
         if (touring > 0 || y < 0) return;
         double u = (x - wide / 2) / unit * .40, v = -(y - high / 2) / unit * .40, ahead = Math.cos(pitch) - v * Math.sin(pitch), dy = Math.sin(pitch) + v * Math.cos(pitch);
         if (dy > -.02) return;
@@ -1296,13 +1435,14 @@ public class NewYear extends Application {
         content.getTransforms().setAll(new Translate((wide - WIDTH * scale) / 2, (high - HEIGHT * scale) / 2), new Scale(scale, scale));
         say();
         facts();
+        introduce();
         tour.setVisible(touring > 0);
         tour.setOpacity(smooth(.35, 1, touring));
         double a = smooth(0, .7, turned);
         holder.setOpacity(a);
         holder.setTranslateX(24 * (1 - a));
-        hint.setOpacity(smooth(0, 2, hinted) * (1 - touring) * smooth(1, 4, time));
-        hint.setVisible(touring < .5);
+        hint.setOpacity(smooth(0, 2, hinted) * (1 - touring) * smooth(LEAVES_AT, LEAVES_AT + 1.5, intro));
+        hint.setVisible(touring < .5 && intro > LEAVES_AT);
     }
 
     @Override public void start(Stage stage) {
@@ -1312,7 +1452,8 @@ public class NewYear extends Application {
         facts.relocate(48, 44);
         frame.setFill(null); frame.setStroke(GOLD); frame.getStrokeDashArray().addAll(6.0, 5.0);
         umbrella.setFill(GOLD); umbrella.setStroke(GOLD); umbrella.setStrokeWidth(.1); umbrella.getTransforms().addAll(new Rotate(-14), new Scale(9, 9));
-        content.getChildren().addAll(words, frame, facts, whisper, umbrella, tour, hint);
+        naming();
+        content.getChildren().addAll(words, frame, facts, whisper, umbrella, naming, tour, hint);
         mirror.scene.setOpacity(.62);
         water.getChildren().addAll(under, mirror.scene, fish);
         water.getTransforms().add(new Scale(1 / SOFT, 1 / SOFT));
@@ -1321,7 +1462,8 @@ public class NewYear extends Application {
         bent.setEffect(new DisplacementMap(waves));
         pool.setRoot(bent);
         pool.getTransforms().add(new Scale(SOFT, SOFT));
-        root.getChildren().addAll(sky, far, pool, pond.scene, canvas, content);
+        root.getChildren().addAll(sky, far, pool, pond.scene, canvas, content, dark);
+        intro = "false".equals(System.getProperty("intro")) || System.getProperty("shot") != null ? 1000 : 0;
         for (Node n : root.getChildren()) n.setMouseTransparent(n != content);
         root.setFocusTraversable(true);
         root.setOnMousePressed(e -> { hinted = Math.max(hinted, 5); root.requestFocus(); touch(e.getX(), e.getY()); });
@@ -1346,6 +1488,7 @@ public class NewYear extends Application {
                 } else if (frames == 0) {
                     double end = Double.parseDouble(System.getProperty("time", "5"));
                     time = story = Math.max(0, end - 12);
+                    if (System.getProperty("intro") != null) { time = story = intro = 0; end = Double.parseDouble(System.getProperty("intro")); }
                     if (Integer.getInteger("page") != null) { page = Integer.getInteger("page") - 1; tour(true); }
                     while (time < end - .5) update(1 / 30.0);
                 } else {
