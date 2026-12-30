@@ -76,7 +76,7 @@ public abstract class BaseShaderGraphics
 
     private final BaseShaderContext context;
     private Shader externalShader;
-    private boolean isComplexPaint;
+    protected boolean isComplexPaint;
 
     protected BaseShaderGraphics(BaseShaderContext context,
                                  RenderTarget renderTarget)

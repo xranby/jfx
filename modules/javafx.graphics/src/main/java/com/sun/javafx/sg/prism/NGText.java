@@ -266,7 +266,7 @@ public class NGText extends NGShape {
         if (mode != Mode.STROKE) {
             g.setPaint(fillPaint);
             int op = TEXT;
-            op |= strike.drawAsShapes() || drawingEffect ? SHAPE_FILL : FILL;
+            op |= !g.drawsTextAtAnySize() && (strike.drawAsShapes() || drawingEffect) ? SHAPE_FILL : FILL;
             renderText(g, strike, clipBds, selectionColor, op);
 
             // Splitting decoration from text rendering is important in order

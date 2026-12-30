@@ -152,6 +152,11 @@ public interface Graphics {
      * @param bounds should not include node transform
      */
     public void setNodeBounds(RectBounds bounds);
+    /** Whether drawString() is as good for large text, or while it is scaled, as filling its outlines. */
+    default boolean drawsTextAtAnySize() {
+        return false;
+    }
+
     public void drawString(GlyphList gl, FontStrike strike, float x, float y,
                            Color selectColor, int selectStart, int selectEnd);
 

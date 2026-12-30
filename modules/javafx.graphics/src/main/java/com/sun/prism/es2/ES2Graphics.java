@@ -31,6 +31,12 @@ import com.sun.prism.GraphicsPipeline;
 import com.sun.prism.RenderTarget;
 import com.sun.prism.impl.ps.BaseShaderGraphics;
 import com.sun.prism.paint.Color;
+import com.sun.prism.paint.Gradient;
+import com.sun.prism.paint.Paint;
+import com.sun.javafx.font.FontStrike;
+import com.sun.javafx.font.Metrics;
+import com.sun.javafx.geom.RectBounds;
+import com.sun.javafx.scene.text.GlyphList;
 
 public class ES2Graphics extends BaseShaderGraphics {
 
@@ -46,6 +52,40 @@ public class ES2Graphics extends BaseShaderGraphics {
             return null;
         }
         return new ES2Graphics(context, target);
+    }
+
+    @Override
+    public boolean drawsTextAtAnySize() {
+        return context.getCurveText() != null;
+    }
+
+    @Override
+    public void drawString(GlyphList gl, FontStrike strike, float x, float y,
+                           Color selectColor, int selectStart, int selectEnd) {
+        CurveText curves = context.getCurveText();
+        if (curves != null && gl.getGlyphCount() > 0 && !isComplexPaint && !paint.getType().isImagePattern()) {
+            float bx = 0f, by = 0f, bw = 0f, bh = 0f;
+            if (paint.getType().isGradient() && ((Gradient) paint).isProportional()) {
+                RectBounds bounds = nodeBounds;
+                if (bounds == null) {
+                    Metrics m = strike.getMetrics();
+                    float pad = -m.getAscent() * 0.4f;
+                    bounds = new RectBounds(x - pad, y + m.getAscent(), x + gl.getWidth() + pad,
+                                            y + m.getDescent() + m.getLineGap());
+                }
+                bx = bounds.getMinX();
+                by = bounds.getMinY();
+                bw = bounds.getWidth();
+                bh = bounds.getHeight();
+            }
+            Color color = paint.getType() == Paint.Type.COLOR ? (Color) paint : null;
+            if (curves.draw(this, gl, strike, x, y, getTransformNoClone(), isSimpleTranslate,
+                            isSimpleTranslate ? getFinalClipNoClone() : null,
+                            color, selectColor, selectStart, selectEnd, bx, by, bw, bh)) {
+                return;
+            }
+        }
+        super.drawString(gl, strike, x, y, selectColor, selectStart, selectEnd);
     }
 
     static void clearBuffers(ES2Context context, Color color, boolean clearColor,

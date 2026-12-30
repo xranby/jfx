@@ -47,6 +47,19 @@ import com.sun.prism.ps.ShaderFactory;
 
 class ES2Context extends BaseShaderContext {
 
+    private CurveText curveText;
+    private boolean curveTextMade;
+
+    /** What draws text from outlines, or null. */
+    CurveText getCurveText() {
+        if (!curveTextMade) {
+            curveTextMade = true;
+            curveText = CurveText.create(this);
+        }
+        return curveText;
+    }
+
+
     // Temporary variables
     private static GeneralTransform3D scratchTx = new GeneralTransform3D();
     private static final GeneralTransform3D flipTx = new GeneralTransform3D();
@@ -511,6 +524,7 @@ class ES2Context extends BaseShaderContext {
 
     @Override
     protected void renderQuads(float coordArray[], byte colorArray[], int numVertices) {
+        if (curveText != null) curveText.drawPending();
         glContext.drawIndexedQuads(coordArray, colorArray, numVertices);
     }
 
