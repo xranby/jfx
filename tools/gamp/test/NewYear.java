@@ -91,7 +91,7 @@ public class NewYear extends Application {
     double drop = 1000, comet = 1000, cranes = 1000, wind = 1000, dropX, dropZ;
     int comets, drops = 1, unfolded;
     double intro;
-    static final double LEAVES_AT = 17.5, INTRO = 21;
+    static final double LEAVES_AT = 25.5, INTRO = 29;
     boolean onTour;
     int page;
 
@@ -738,7 +738,7 @@ public class NewYear extends Application {
     /** How much the lights are the letters */
     double introduced() { return smooth(2.2, 4.9, intro) * (1 - smooth(LEAVES_AT - .6, LEAVES_AT + 1.6, intro)); }
 
-    final Group naming = new Group(), maker = new Group();
+    final Group naming = new Group(), maker = new Group(), from = new Group();
     final Text[] big = new Text[4], bones = new Text[4], word = new Text[4], more = new Text[4];
     final Rectangle dark = new Rectangle();
 
@@ -769,7 +769,10 @@ public class NewYear extends Application {
         Text jausoft = middle("J a u s o f t", 64, GOLD, 0, 408);
         maker.getChildren().addAll(sign, middle("created by", 22, Color.web("#ffffffcc"), 0, 346), jausoft, middle("Göthel Software", 23, Color.WHITE, 0, 452),
                 middle("https://jausoft.com/cgit/gamp.git/about/", 21, TEAL, 0, 492));
-        naming.getChildren().add(maker);
+        // Whom the greeting is from, and for whom
+        from.getChildren().addAll(middle("greetings sparked by", 22, Color.WHITE, 0, 314), middle("Xerxes Rånby", 56, GOLD, 0, 374),
+                middle("with assistance from the digital awareness of Claude", 23, Color.WHITE, 0, 418), middle("for humanity and all sentient forms of awareness", 33, TEAL, 0, 482));
+        naming.getChildren().addAll(maker, from);
         naming.setLayoutX(WIDTH / 2); naming.setLayoutY(HEIGHT / 2 - LETTERS_Y * 400);
         naming.setMouseTransparent(true);
         dark.setMouseTransparent(true);
@@ -802,6 +805,13 @@ public class NewYear extends Application {
             bones[i].setStrokeDashOffset(-t * 30);
             word[i].setOpacity(said * (.72 + .28 * turn)); word[i].setTranslateY(20 * (1 - said));
             more[i].setOpacity(.9 * smooth(unfolds(i) + .5, unfolds(i) + 1.3, t));
+        }
+        maker.setOpacity(1 - smooth(17.6, 18.5, t));
+        double[] begins = {18.4, 18.8, 19.9, 21.3};
+        for (int i = 0; i < 4; i++) {
+            double k = smooth(begins[i], begins[i] + 1.2, t);
+            from.getChildren().get(i).setOpacity(k);
+            from.getChildren().get(i).setTranslateY(12 * (1 - k));
         }
         for (int i = 0; i < maker.getChildren().size(); i++) {
             double k = smooth(12.6 + .3 * i, 13.8 + .3 * i, t);
@@ -1369,7 +1379,7 @@ public class NewYear extends Application {
             music.pace = mix(76, 50, smooth(0, 9.5, b));
             if (introducing) {
                 // It rises to the letters, and rests at the name of who made it.
-                music.verse = intro < 2.4 ? 6.1 : intro < 4.9 ? 6.6 : intro < 8.4 ? 7.1 : intro < 11.9 ? 7.6 : intro < 14.8 ? 8.1 : 8.6;
+                music.verse = intro < 2.4 ? 6.1 : intro < 4.9 ? 6.6 : intro < 8.4 ? 7.1 : intro < 11.9 ? 7.6 : intro < 14.8 ? 8.1 : intro < 18 ? 8.6 : intro < 21.5 ? 9.1 : 8.6;
                 music.awake = during(intro, 0, 1, 3.2, 5.5);
                 for (; unfolded < 4 && intro > unfolds(unfolded); unfolded++) music.touches++;
             }
