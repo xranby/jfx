@@ -71,6 +71,12 @@ public class NewYear extends Application {
             -fx-border-radius: 20; -fx-text-fill: white; -fx-font-size: 16; -fx-padding: 6 16 6 16; }
         .button:hover, .toggle-button:hover { -fx-background-color: rgba(255,255,255,.2); }
         .toggle-button:selected { -fx-background-color: rgba(89,217,224,.35); -fx-border-color: #59d9e0; }
+        .key .cap, .key .said { -fx-font-family: "FAMILY"; }
+        .key .cap { -fx-text-fill: #ffcc73; -fx-font-size: 17; -fx-border-color: #59d9e0; -fx-border-radius: 6; -fx-background-color: rgba(5,8,23,.45);
+            -fx-background-radius: 6; -fx-padding: 2 9 2 9; }
+        .key .said { -fx-text-fill: rgba(255,255,255,.8); -fx-font-size: 17; }
+        .key:hover .cap { -fx-text-fill: white; -fx-border-color: white; -fx-background-color: rgba(89,217,224,.35); }
+        .key:hover .said { -fx-text-fill: white; }
         .slider .track { -fx-background-color: rgba(255,255,255,.25); -fx-pref-height: 3; }
         .slider .thumb { -fx-background-color: #ffcc73; -fx-background-radius: 12; -fx-padding: 10; }
         """;
@@ -1331,7 +1337,7 @@ public class NewYear extends Application {
         for (Lotus l : lotuses) faces += l.faces();
         String[][] all = {
             {"javafx.scene.shape.MeshView", "3 flowers = " + faces + " triangles", "fireflies = " + LIGHTS + " pictures", "water = javafx DisplacementMap", "sky = Canvas, 480 x 300", "you = real"},
-            {"gamp::graph::OutlineShape", "letter = .moveTo().quadTo().closePath()", "curve = 1 triangle, 1 question", "size = any", "native code = ftlc", "this breath = real"},
+            {"gamp::graph::OutlineShape", "letter = .moveTo().quadTo().closePath()", "curve = 1 triangle, 1 question", "size = any", "native code = FTLC", "this breath = real"},
             {"gamp::wt::Window", "holds javafx.stage.Stage", "keys, mouse, touch = gamp's events", "pictures = OpenGL ES 2", "umbrella = 14 stars", "this moment = real"}};
         String[] lines = all[drops % 3];
         for (int i = 0; i < lines.length; i++) {
@@ -1358,7 +1364,7 @@ public class NewYear extends Application {
         new Verse("Nothing to finish", "Nothing to begin", 12, "gamp::graph::OutlineShape   draws these letters"),
         new Verse("Only this", "and this", 12, "gamp::wt::event   feels your touch"),
         new Verse("", "", 13, "2027 x drawImage"),
-        new Verse("Happy New Year", null, 12, "JavaFX on gamp, by ftlc"),
+        new Verse("Happy New Year", null, 12, "JavaFX on gamp, by FTLC, the Faster Than Light Compiler"),
         new Verse("May it be kind to you", "and you to it", 13, "gamp   on a desktop, or on a bare console"),
         new Verse("Thank you", "for being here", 14, "gamp, noun: a large umbrella. There is room beneath it."),
     };
@@ -1491,7 +1497,7 @@ public class NewYear extends Application {
             new Moment("1 February 2014", "2014", "FOSDEM: Ji Gong", "A vision, named after the monk who left the temple to help with his", "own hands: Java \"on all platforms and devices, for real\".", "https://jogamp.org/doc/fosdem2014/"),
             new Moment("22 February 2023", "2023", "Java on bare metal", "Sven wishes for a new start of Java on the desktop, and on devices without", "one. Xerxes shows it on a Raspberry Pi 4, with no windows below it.", "https://jausoft.com/blog/2023/02/22/reimagine-java-on-desktop-bare-metal-devices/"),
             new Moment("10 May 2024", "2024", "gamp begins", "What JogAmp does for Java, in C++", "and for WebAssembly.", PAGE),
-            new Moment("29 December 2026", "ftlc", "ftlc compiles Java", "The Faster Than Light Compiler builds OpenJDK 25,", "and is the JIT compiler inside it.", "https://ftlc.sh/"),
+            new Moment("29 December 2026", "FTLC", "Faster Than Light Compiler", "FTLC builds gamp as gcc and clang do, and OpenJDK 25 with itself inside.", "It is made for rapid agentic workflow and iteration.", "https://ftlc.sh/"),
             new Moment("30 December 2026", "2026", "The circle closes", "JavaFX runs on gamp: its windows, keys, touch and the curves of this text.", "It took almost twenty years, and many friends.", "https://github.com/xranby/jfx/tree/jfx25-gamp/tools/gamp"),
             new Moment("2027", "2027", "You are here", "All that came before made this moment possible.", "What comes next is not written yet.", null),
         };
@@ -1675,7 +1681,7 @@ public class NewYear extends Application {
                             .redirectOutput(errors.toFile()).start().waitFor();
                     double ms = (System.nanoTime() - begin) / 1e6;
                     if (rc != 0) {
-                        String s = Files.readAllLines(errors).stream().filter(l -> l.contains("error:")).findFirst().orElse("error: ftlc cannot compile this");
+                        String s = Files.readAllLines(errors).stream().filter(l -> l.contains("error:")).findFirst().orElse("error: FTLC cannot compile this");
                         throw new IllegalArgumentException(s.substring(s.indexOf("error:")));
                     }
                     MethodHandle h = Linker.nativeLinker().downcallHandle(SymbolLookup.libraryLookup(so, Arena.global()).find("flow").orElseThrow(),
@@ -1737,11 +1743,11 @@ public class NewYear extends Application {
         final TextField field = new TextField();
         final ToggleGroup group = new ToggleGroup();
         final Text result = text("", 28, GOLD), frame = text("One picture at 60 a second lasts 16.7 ms.", 20, Color.web("#ffffffbb"));
-        final Rectangle bar = new Rectangle(48, 440, 0, 5), scale = new Rectangle(48, 500, 16.7 * 8, 5);
+        final Rectangle bar = new Rectangle(48, 492, 0, 5), scale = new Rectangle(48, 549, 16.7 * 8, 5);
         int choice;
         Compiler() {
-            super("Compiled while you watch", "Write where the lights shall be: ftlc makes", "machine code of it, and Java calls that.");
-            FlowPane choices = add(new FlowPane(8, 8), 48, 240, 430);
+            super("Compiled while you watch", "Write where the lights shall be. FTLC, the", "Faster Than Light Compiler, for rapid agentic", "workflow and iteration, makes machine code", "of it, and Java calls that.");
+            FlowPane choices = add(new FlowPane(8, 8), 48, 302, 430);
             for (String[] f : FORMULAS) {
                 ToggleButton b = new ToggleButton(f[0]);
                 b.setFocusTraversable(false);
@@ -1749,12 +1755,12 @@ public class NewYear extends Application {
                 b.setOnAction(e -> choose(Arrays.asList(FORMULAS).indexOf(f)));
                 choices.getChildren().add(b);
             }
-            add(field, 48, 332, 430);
+            add(field, 48, 394, 430);
             field.setOnAction(e -> { group.selectToggle(null); flow.compile(field.getText()); });
-            result.setX(48); result.setY(424); frame.setX(48); frame.setY(487);
+            result.setX(48); result.setY(478); frame.setX(48); frame.setY(537);
             bar.setFill(GOLD); scale.setFill(TEAL);
             nodes.getChildren().addAll(result, frame, bar, scale);
-            lines(48, 560, "r and a: a sunflower's radius and angle", "u: 0 to 1 along the 2027 lights", "t: seconds. Enter compiles it.");
+            lines(48, 592, "r and a: a sunflower's radius and angle", "u: 0 to 1 along the 2027 lights", "t: seconds. Enter compiles it. gamp's whole greeting", "takes FTLC 2.1 seconds, and gcc 84.");
         }
         void choose(int i) {
             choice = Math.floorMod(i, FORMULAS.length);
@@ -1766,7 +1772,7 @@ public class NewYear extends Application {
         @Override void change(int by) { choose(choice - by); }
         @Override void shown() { if (flow.now == null) choose(1); }
         @Override void frame(double dt) {
-            String s = flow.ftlc == null ? "No ftlc was found: -Dftlc=FILE" : flow.error != null ? flow.error
+            String s = flow.ftlc == null ? "No FTLC was found: -Dftlc=FILE" : flow.error != null ? flow.error
                     : flow.count == 0 ? "" : String.format(Locale.ROOT, "Compiled in %.1f ms", flow.milliseconds);
             result.setFill(flow.error != null || flow.ftlc == null ? ROSE : GOLD);
             result.setFont(font(flow.error != null ? 18 : 28));
@@ -1828,7 +1834,9 @@ public class NewYear extends Application {
             {"jaulib", "MIT License", "https://jausoft.com/cgit/jaulib.git/about/", "Sven Göthel,  Petre Eftime,  Andrei Vasiliu,  Tzafrir Poupko,", "Chuck Claunch,  Vlad Kolotov,  pierantoniomerlino  and others"},
             {"Typecast2", "Apache License 2.0 or MIT License", "https://jausoft.com/cgit/typecast2.git/about/", "Sven Göthel,  after Typecast by David Schweinsberg"},
             {"JogAmp", "BSD License", "https://jogamp.org/", "Kenneth Russell,  Christopher Kline,  Sven Göthel,  Rami Santina,  Julien Gouesse,  Wade Walker,", "Harvey Harrison,  Xerxes Rånby,  Michael Bien,  Dominik Ströhlein,  Mark Raynsford,  Artur Biesiadowski,", "Travis Bryson,  Nathan Parker Burg,  Lilian Chamontin,  Alban Cousinié,  Pepijn Van Eeckhoudt,  Mathieu Féry,", "Athomas Goldberg,  Rob Grzywinski,  Yuri Vladimir Gushchin,  Martin Pernollet,  Gregory Pierce,", "Emmanuel Puybaret,  Alex Radeski,  Daniel Rice,  Kevin Rushforth,  Christopher Campbell,", "Dmitri Trembovetski,  James Walsh,  Carsten Weisse,  Gerard Ziemski  and the community"},
-            {"ftlc", "MIT License, with a runtime exception", "https://ftlc.sh/", "Rysana,  and Xerxes Rånby for gamp and Java"},
+            {"FTLC, the Faster Than Light Compiler", "MIT License, with a runtime exception", "https://ftlc.sh/", "for rapid agentic workflow and iteration", "Rysana,  and Xerxes Rånby for gamp and Java"},
+            {"GCC, the GNU Compiler Collection", "GNU GPL version 3 or later, with the Runtime Library Exception", "https://gcc.gnu.org/", "Richard Stallman  and many others"},
+            {"Clang and LLVM", "Apache License 2.0, with LLVM Exceptions", "https://llvm.org/", "Chris Lattner,  Vikram Adve  and many others"},
             {"OpenJFX and OpenJDK", "GNU GPL version 2, with the Classpath Exception", "https://openjfx.io/", "Oracle,  and communities all over the world"},
             {"SDL", "zlib License", "https://libsdl.org/", "Sam Lantinga  and many others"},
             {"Mesa", "MIT License, mostly", "https://mesa3d.org/", "Brian Paul  and many others"},
@@ -1935,8 +1943,60 @@ public class NewYear extends Application {
     Page[] pages;
     final Group holder = new Group();
     final HBox dots = new HBox(12);
-    final Text help = text("←  →   pages        ↑  ↓   change        esc   breathe", 18, Color.web("#ffffffcc"));
-    final Text hint = text("H   history        D   what it really is        T   tunnel        M   music        F   whole display        G   greetings        I   intro", 18, Color.web("#ffffffcc"));
+    /** A key and what it does. Its border shows that it can be clicked, too. */
+    HBox cap(String key, String what, KeyCode code, Node seen) {
+        Label k = new Label(key), w = new Label(what);
+        k.getStyleClass().add("cap"); w.getStyleClass().add("said");
+        HBox box = new HBox(8, k);
+        if (!what.isEmpty()) box.getChildren().add(w);
+        box.setAlignment(Pos.CENTER);
+        box.setCursor(Cursor.HAND);
+        box.getStyleClass().add("key");
+        box.setPickOnBounds(true);
+        box.setOnMousePressed(e -> {
+            if (seen.getOpacity() < .3) return;
+            e.consume();
+            root.requestFocus();
+            key(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false));
+        });
+        return box;
+    }
+    HBox row(Object... all) {
+        HBox row = new HBox(20);
+        for (int i = 0; i < all.length; i += 3) row.getChildren().add(cap((String) all[i], (String) all[i + 1], (KeyCode) all[i + 2], row));
+        row.setAlignment(Pos.CENTER);
+        row.setPrefWidth(WIDTH);
+        row.setPickOnBounds(false);
+        row.setLayoutY(750);
+        return row;
+    }
+    final HBox help = row("←", "", KeyCode.LEFT, "→", "pages", KeyCode.RIGHT, "↑", "", KeyCode.UP, "↓", "change", KeyCode.DOWN, "esc", "breathe", KeyCode.ESCAPE);
+    final HBox helpYears = row("←", "", KeyCode.LEFT, "→", "years, or click them", KeyCode.RIGHT, "↑", "", KeyCode.UP, "↓", "pages", KeyCode.DOWN, "esc", "breathe", KeyCode.ESCAPE);
+
+    /** For the music: seen at the beginning, and whenever the mouse moves */
+    final Button sound = new Button();
+    double heard = 9;
+    Boolean sounds;
+    static final String SPEAKER = "M0 7H5L12 1V21L5 15H0Z", WAVES = "M15 7Q18 11 15 15L16.5 16Q20.5 11 16.5 6ZM19 3.5Q25 11 19 18.5L20.5 19.7Q27.5 11 20.5 2.3Z", CROSS = "M15 7.2L16.2 6L20 9.8L23.8 6L25 7.2L21.2 11L25 14.8L23.8 16L20 12.2L16.2 16L15 14.8L18.8 11Z";
+    void soundButton() {
+        boolean on = music != null && music.on;
+        if (sounds == null || sounds != on) {
+            sounds = on;
+            SVGPath icon = new SVGPath();
+            icon.setContent(SPEAKER + (on ? WAVES : CROSS));
+            icon.setFill(on ? GOLD : ROSE);
+            sound.setGraphic(icon);
+            sound.setText(on ? "sound on" : "sound off");
+        }
+        sound.setOpacity(smooth(0, 1, heard) * smooth(.3, 1.2, time));
+        sound.setVisible(heard > 0);
+        sound.setMouseTransparent(sound.getOpacity() < .3);
+    }
+    void turnSound() {
+        heard = Math.max(heard, 3);
+        if (music == null) music = Music.open(); else music.on = !music.on;
+    }
+    final HBox hint = row("H", "history", KeyCode.H, "D", "what it really is", KeyCode.D, "T", "tunnel", KeyCode.T, "M", "music", KeyCode.M, "F", "whole display", KeyCode.F, "G", "greetings", KeyCode.G, "I", "intro", KeyCode.I);
     double turned = 10, hinted = 12;
 
     void tour() {
@@ -1948,9 +2008,11 @@ public class NewYear extends Application {
         dots.setAlignment(Pos.CENTER);
         for (Page p : pages) dots.getChildren().add(new Circle(4));
         dots.setLayoutX(WIDTH / 2 - pages.length * 10); dots.setLayoutY(724);
-        for (Text t : new Text[] {help, hint}) { t.setX(WIDTH / 2 - t.getLayoutBounds().getWidth() / 2); t.setY(770); }
-        tour.getChildren().addAll(holder, back, on, end, dots, help);
-        hint.setOnMouseClicked(e -> tour(true));
+        sound.setFocusTraversable(false);
+        sound.setOnAction(e -> turnSound());
+        sound.setMinWidth(142);
+        sound.relocate(1091, 676);
+        tour.getChildren().addAll(holder, back, on, end, dots, help, helpYears);
     }
     void tour(boolean on) {
         onTour = on;
@@ -1968,8 +2030,7 @@ public class NewYear extends Application {
             c.setFill(i == page ? GOLD : Color.web("#ffffff88"));
             c.setRadius(i == page ? 7 : 4);
         }
-        help.setText(page == 0 ? "←  →   years, or click them        ↑  ↓   pages        esc   breathe" : "←  →   pages        ↑  ↓   change        esc   breathe");
-        help.setX(WIDTH / 2 - help.getLayoutBounds().getWidth() / 2);
+        help.setVisible(page != 0); helpYears.setVisible(page == 0);
         pages[page].shown();
         root.requestFocus();
     }
@@ -1996,7 +2057,7 @@ public class NewYear extends Application {
             case I -> { if (writing) return; if (!onTour) { intro = story = 0; unfolded = 0; } }
             case G -> { if (writing) return; page = pages.length - 1; tour(true); }
             case T -> { if (writing) return; if (!onTour) fly(); }
-            case M -> { if (writing) return; if (music != null) music.on = !music.on; }
+            case M -> { if (writing) return; turnSound(); }
             case F -> { if (writing) return; Stage s = (Stage) root.getScene().getWindow(); s.setFullScreen(!s.isFullScreen()); }
             default -> { return; }
         }
@@ -2023,6 +2084,7 @@ public class NewYear extends Application {
     void update(double dt) {
         time += dt;
         turned += dt;
+        heard = Math.max(0, heard - dt);
         intro += dt;
         boolean introducing = intro < LEAVES_AT;
         if (!introducing) hinted = Math.max(0, hinted - dt);
@@ -2146,7 +2208,8 @@ public class NewYear extends Application {
         holder.setOpacity(a);
         holder.setTranslateX(24 * (1 - a));
         hint.setOpacity((1 - away()) * smooth(0, 2, hinted) * (1 - touring) * smooth(LEAVES_AT, LEAVES_AT + 1.5, intro));
-        hint.setVisible(touring < .5 && intro > LEAVES_AT);
+        hint.setVisible(touring < .5 && intro > LEAVES_AT && hint.getOpacity() > .01);
+        soundButton();
         address.setOpacity((1 - away()) * smooth(0, 1, hinted) * (1 - touring) * smooth(LEAVES_AT + .5, LEAVES_AT + 2, intro));
         address.setVisible(address.getOpacity() > .01);
 
@@ -2160,7 +2223,7 @@ public class NewYear extends Application {
         frame.setFill(null); frame.setStroke(GOLD); frame.getStrokeDashArray().addAll(6.0, 5.0);
         umbrella.setFill(GOLD); umbrella.setStroke(GOLD); umbrella.setStrokeWidth(.1); umbrella.getTransforms().addAll(new Rotate(-14), new Scale(9, 9));
         naming();
-        content.getChildren().addAll(words, frame, facts, whisper, umbrella, much, same, naming, tour, hint, address);
+        content.getChildren().addAll(words, frame, facts, whisper, umbrella, much, same, naming, tour, hint, address, sound);
         mirror.scene.setOpacity(.62);
         water.getChildren().addAll(under, mirror.scene, fish);
         water.getTransforms().add(new Scale(1, 1));
@@ -2173,12 +2236,12 @@ public class NewYear extends Application {
         intro = "false".equals(System.getProperty("intro")) || System.getProperty("shot") != null ? 1000 : 0;
         for (Node n : root.getChildren()) n.setMouseTransparent(n != content);
         root.setFocusTraversable(true);
-        root.setOnMouseMoved(e -> hinted = Math.max(hinted, 3));
-        root.setOnMousePressed(e -> { hinted = Math.max(hinted, 5); root.requestFocus(); touch(e.getX(), e.getY()); });
+        root.setOnMouseMoved(e -> { hinted = Math.max(hinted, 3); heard = Math.max(heard, 3); });
+        root.setOnMousePressed(e -> { hinted = Math.max(hinted, 5); heard = Math.max(heard, 3); root.requestFocus(); touch(e.getX(), e.getY()); });
         boolean desktop = System.getenv("DISPLAY") != null || System.getenv("WAYLAND_DISPLAY") != null || System.getProperty("shot") != null;
         Rectangle2D all = Screen.getPrimary().getBounds();
         Scene scene = new Scene(root, Integer.getInteger("w", desktop ? 1280 : (int) all.getWidth()), Integer.getInteger("h", desktop ? 800 : (int) all.getHeight()), Color.BLACK);
-        scene.getStylesheets().add("data:text/css;base64," + Base64.getEncoder().encodeToString(CSS.getBytes()));
+        scene.getStylesheets().add("data:text/css;base64," + Base64.getEncoder().encodeToString(CSS.replace("FAMILY", FAMILY).getBytes()));
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::key);
         stage.setTitle("Happy New Year");
         stage.setScene(scene);
