@@ -30,6 +30,7 @@ for step in $steps; do
         done
         "${JDK_HOME:+$JDK_HOME/bin/}jar" cf build/gamp/javafx-gamp.jar "$@" -C build/gamp Linux
         "${JDK_HOME:+$JDK_HOME/bin/}javac" -cp build/gamp/javafx-gamp.jar -d build/gamp/test tools/gamp/test/*.java
+        cp -r tools/gamp/test/memories build/gamp/test/
         ls -l build/gamp/javafx-gamp.jar | awk '{ print $5, $NF }' ;;
     ftlc-arm64)
         # The compiler as an arm64 program, by the cross compiler: a Raspberry Pi has too little memory to
