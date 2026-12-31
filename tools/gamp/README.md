@@ -1,6 +1,6 @@
-# JavaFX on gamp
+# OpenJFX on gamp
 
-JavaFX 25 with its window, GL ES context, mouse, keys and fingers from
+OpenJFX 25 with its window, GL ES context, mouse, keys and fingers from
 [gamp](https://github.com/xranby/gamp), which has them from SDL2, and with text drawn by gamp's
 resolution independent NURBS curves. The native libraries are compiled by ftlc, for x86-64 and arm64, on
 an x86-64 computer.
@@ -28,13 +28,13 @@ gamp is built there by its `release-ftlc` preset. The libraries are, byte for by
 
     java --enable-native-access=ALL-UNNAMED -cp javafx-gamp.jar:app.jar app.Main
 
-The class with `main` must not extend `Application` itself, for Java then wants JavaFX as a module: see
+The class with `main` must not extend `Application` itself, for Java then wants OpenJFX as a module: see
 `test/Main.java`.
 
 On a desktop it is a window that belongs to the application's first stage: it has the stage's size and title, and
 the stage follows when it is resized, maximized or made full screen. With `gamp.geometry` it is a screen of that
 size instead, as an embedded computer has. Without a desktop (no `DISPLAY` or `WAYLAND_DISPLAY`) it is the whole display, by KMS and
-GBM: a stage that is to cover it needs `setFullScreen(true)` or its size. All windows of the application are inside, as this is JavaFX's Monocle.
+GBM: a stage that is to cover it needs `setFullScreen(true)` or its size. All windows of the application are inside, as this is OpenJFX's Monocle.
 
 A Raspberry Pi with 64-bit Debian 13 needs these packages beside Java 25:
 
@@ -42,12 +42,12 @@ A Raspberry Pi with 64-bit Debian 13 needs these packages beside Java 25:
 
 | property                | what for                                                                      |
 |-------------------------|-------------------------------------------------------------------------------|
-| `glass.platform`        | `gamp` is the default on Linux; `gtk` is JavaFX's own, if it was built too    |
+| `glass.platform`        | `gamp` is the default on Linux; `gtk` is OpenJFX's own, if it was built too    |
 | `gamp.geometry`         | a screen of that size, such as `800x480`, and not the first stage's window     |
 | `gamp.fullscreen`       | `true` covers the display on a desktop                                        |
 | `gamp.pointer`          | `false` hides the mouse pointer, for a touchscreen; so does `GAMP_POINTER=hidden` in the environment |
 | `gamp.title`            | of the window                                                                 |
-| `gamp.dpi`, `gamp.scale`| 96 and 1: what JavaFX is told of the display                                  |
+| `gamp.dpi`, `gamp.scale`| 96 and 1: what OpenJFX is told of the display                                  |
 | `gamp.text`             | `false` for text by FreeType's bitmaps                                        |
 | `gamp.text.samples`     | `2` for less work for the GPU while much text moves, and edges less smooth    |
 | `gamp.text.verbose`     | tells how each glyph is drawn                                                 |
