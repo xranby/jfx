@@ -53,6 +53,9 @@ sdl=$(for x in /usr/include/*-linux-gnu; do [ ! -d "$x/SDL2" ] || echo "-idiraft
     -I"$gamp/web/include" -I"$system" -I"$gamp/jaulib/include" -I"$gamp/typecast2/include" -I"$gamp/include" -I"$gamp/ports/glutess2/include" \
     -I"$(dirname "$version")" $sdl $natives $sources "$main" -o "$out/$name.wasm"
 
+# OpenJFX's compiled style sheets have the name of the folder they were made in: that is nobody's business. It stays as long.
+LC_ALL=C sed -i "s#$root/#$(printf '%s' "$root/" | sed 's/./\//g')#g" "$out/$name.wasm"
+
 # The fonts, with their licenses
 noto=/usr/share/fonts/truetype/noto free=$gamp/resources/fonts/freefont lato=/usr/share/fonts/truetype/lato/Lato-Light.ttf
 if [ -z "${SANS:-}" ]; then
@@ -76,10 +79,19 @@ done; done > "$out/fonts/logicalfonts.properties"
   for x in "Sans|Sans Regular|sans.ttf" "Sans|Sans Bold|sans-bold.ttf" "Lato Light|Lato Light|lato-light.ttf"; do
       echo "family.$n=${x%%|*}"; y=${x#*|}; echo "font.$n=${y%%|*}"; echo "file.$n=${y#*|}"; n=$((n + 1))
   done; } > "$out/fonts/allfonts.properties"
-cp "$root/LICENSE" "$out/licenses/openjfx.txt"; cp "$gamp/COPYING" "$out/licenses/gamp.txt"; cp "$gamp/ftlc/LICENSE" "$out/licenses/ftlc.txt"
+cp "$root/LICENSE" "$out/licenses/openjfx.txt"; cp "$gamp/COPYING" "$out/licenses/gamp.txt"; cp "$gamp/jaulib/COPYING" "$out/licenses/jaulib.txt"; cp "$gamp/typecast2/COPYING" "$out/licenses/typecast2.txt"; cp "$gamp/ftlc/LICENSE" "$out/licenses/ftlc.txt"
 
 { echo '<!doctype html><meta charset="utf-8"><title>Licenses</title><ul>'
-  for x in "$out"/licenses/*.txt; do x=${x##*/}; echo "<li><a href=\"$x\">${x%.txt}</a>"; done; } > "$out/licenses/index.html"
+  for x in "$out"/licenses/*.txt; do x=${x##*/}; echo "<li><a href=\"$x\">${x%.txt}</a>"; done
+  commit() { git -C "$1" rev-parse HEAD 2>/dev/null || echo "$2"; }
+  # The last commit of OpenJDK's own: what the ftlc branch has after it is not in java.base.
+  jdk=$(git -C "$JAVA_BASE" log --grep='^[0-9]\{7\}:' -1 --format=%H 2>/dev/null || true)
+  echo "</ul><p>The source of what is in these pages:"
+  echo "<a href=\"https://github.com/xranby/jfx/tree/$(commit "$root" jfx25-gamp)\">OpenJFX and the applications, with tools/gamp/aot/web.sh that makes the pages</a>,"
+  echo "<a href=\"https://github.com/openjdk/jdk25u/tree/${jdk:-master}/src/java.base/share/classes\">OpenJDK's java.base</a>, under the same license as OpenJFX (GPL 2 with the Classpath Exception),"
+  echo "<a href=\"https://github.com/xranby/gamp/tree/$(commit "$gamp" ftlc-build)\">gamp</a> and"
+  echo "<a href=\"https://github.com/xranby/ftlc/tree/$(commit "$gamp/ftlc" ftlc-gamp-build)\">ftlc with its java plugin</a>."
+} > "$out/licenses/index.html"
 
 { echo "globalThis.FTLC_FILES = {"; for x in "$out"/fonts/*; do x=${x##*/}; echo "  \"fonts/$x\": \"fonts/$x\","; done; echo "};"
   cat "$java/ftlc_java.js" "$gamp/web/ftlc_web.js"; } > "$out/$name.js"
