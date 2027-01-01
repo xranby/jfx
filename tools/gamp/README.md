@@ -67,3 +67,13 @@ root and the group `input`. Control-Alt-Backspace ends the application, as Contr
 compiles and Java calls. ftlc is found by `-Dftlc=FILE`, the environment variable `FTLC`, or on the `PATH`.
 
 `SDL_VIDEODRIVER=offscreen` does without a window, and `-Dshot=FILE` has Hello write a picture and end.
+
+## Without a JVM
+
+`tools/gamp/aot/build.sh` compiles OpenJFX and an application ahead of time, with nothing but ftlc and its java plugin:
+
+    JAVA_BASE=.../openjdk/src/java.base/share/classes tools/gamp/aot/build.sh NewYear     # or Hello, or a FILE.java
+    build/gamp/aot/NewYear
+
+The program is some 24 MB and has the libraries in `lib` beside it. Java's `-D` options go in `JAVA_OPTIONS`. What OpenJFX
+finds by its name as it runs is in `tools/gamp/aot/library.java`; an application's own such classes go there too.
