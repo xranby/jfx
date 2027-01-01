@@ -14,7 +14,7 @@ import javafx.stage.Stage;
 /** Controls and text on gamp's window. -Dshot=FILE: writes a picture of it, and ends. */
 public class Hello extends Application {
     public void start(Stage stage) throws Exception {
-        Label title = new Label("JavaFX on gamp: åäö ß Ω");
+        Label title = new Label("OpenJFX on gamp: åäö ß Ω");
         title.setFont(Font.font("Sans", FontWeight.BOLD, 40));
         title.setEffect(new DropShadow(8, Color.GRAY));
         TextField field = new TextField("type here");
