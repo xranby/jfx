@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@TITLE@ - OpenJFX on gamp</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #03040d; color: #fff; font: 300 18px/1.6 Lato, "Helvetica Neue", sans-serif; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; display: block; }
+      #door { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2em; text-align: center; transition: opacity 1.2s; }
+      #door.open { opacity: 0; pointer-events: none; }
+      h1 { margin: 0; font-weight: 300; font-size: 2.6em; letter-spacing: .2em; color: #ffcc73; }
+      button { font: inherit; color: #fff; background: #ffffff14; border: 1px solid #59d9e0; border-radius: 2em; padding: .6em 2.2em; cursor: pointer; }
+      button:hover, button:focus-visible { background: #59d9e044; outline: none; }
+      button:disabled { opacity: .5; cursor: default; }
+      a { color: #59d9e0; }
+      small { opacity: .85; }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+    <div id="door">
+      <h1>@TITLE@</h1>
+      <div id="status">OpenJFX comes to you as WebAssembly&nbsp;...</div>
+      <button id="enter" disabled>enter</button>
+      <small><a href="https://openjfx.io/">OpenJFX</a> on <a href="https://jausoft.com/cgit/gamp.git/about/">gamp</a>, all Java compiled by <a href="https://ftlc.sh/">FTLC</a>.
+        The <a href="licenses/">licenses</a></small>
+    </div>
+    <script>
+      const canvas = document.getElementById('canvas'), door = document.getElementById('door'), enter = document.getElementById('enter');
+      const say = text => { document.getElementById('status').textContent = text; };
+      canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); door.className = ''; say('The graphics were taken away. Please load the page again.'); });
+      // ?intro=false&detail=1 are Java's -D options.
+      const given = [...new URLSearchParams(location.search)].filter(([k, v]) => !/\s/.test(k + v)).map(([k, v]) => `-D${k}=${v}`).join(' ');
+      var Module = {
+        canvas, noInitialRun: true, arguments: [], density: 1,
+        environment: { TZ: Intl.DateTimeFormat().resolvedOptions().timeZone, JAVA_OPTIONS: '-Dprism.embeddedfonts=true -Dprism.useFontConfig=false -Dprism.fontdir=/fonts ' + given },
+        print: (...text) => console.log(...text), printErr: (...text) => console.warn(...text),
+        onRuntimeInitialized() { say('It is here.'); enter.disabled = false; enter.focus(); },
+        onAbort(what) { door.className = ''; say('Sorry, it cannot run here: ' + what); }
+      };
+      // Sound may only begin when somebody has clicked: so all begins then.
+      enter.addEventListener('click', () => { enter.remove(); say('One moment ...'); canvas.focus(); setTimeout(() => callMain(), 60); });
+      Module.onPicture = () => { door.className = 'open'; };
+      const script = document.createElement('script');
+      if (WebAssembly.Suspending) { script.src = '@NAME@.js'; script.onerror = () => say('@NAME@.js is not here.'); document.body.append(script); }
+      else say('Java\u2019s threads need a browser with JavaScript Promise Integration, such as Chrome or Edge from version 137.');
+    </script>
+  </body>
+</html>

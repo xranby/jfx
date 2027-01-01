@@ -77,3 +77,14 @@ compiles and Java calls. ftlc is found by `-Dftlc=FILE`, the environment variabl
 
 The program is some 24 MB and has the libraries in `lib` beside it. Java's `-D` options go in `JAVA_OPTIONS`. What OpenJFX
 finds by its name as it runs is in `tools/gamp/aot/library.java`; an application's own such classes go there too.
+
+The same as a web page, with gamp for the window, WebGL 2 for the graphics, and neither a JVM nor a server that computes:
+
+    JAVA_BASE=.../openjdk/src/java.base/share/classes tools/gamp/aot/web.sh NewYear       # or Hello, or a FILE.java
+    python3 -m http.server -d build/gamp/web                                              # http://localhost:8000/NewYear.html
+
+That is one WebAssembly module of 28 MB, 6 MB as a server sends it compressed, with the fonts beside it. It needs a browser with
+JavaScript Promise Integration, such as Chrome or Edge from 137. What takes the place of Freetype, Pango and the sound card is
+in `tools/gamp/aot/web`. Java's `-D` options go after the address: `NewYear.html?intro=false&fps=true`. All threads share one processor, so
+expect about half the pictures a second of the native program. Text is set from left to right, one glyph for a character; there are no files
+but the fonts, no processes, no video, and no live compiling by ftlc in the demo.

@@ -101,6 +101,8 @@ class GampEventThread extends Thread {
     @Override
     public void run() {
         boolean desktop = System.getenv("DISPLAY") != null || System.getenv("WAYLAND_DISPLAY") != null;
+        // That of a browser may have its whole display only when somebody asks for it; the window is as large as the page.
+        boolean page = System.getProperty("os.arch", "").startsWith("wasm");
         String geometry = System.getProperty("gamp.geometry", desktop ? "1280x720" : "");
         follows = desktop && System.getProperty("gamp.geometry") == null && !Boolean.getBoolean("gamp.fullscreen");
         try {
@@ -110,7 +112,7 @@ class GampEventThread extends Thread {
                 size[1] = Integer.parseInt(parts[1]);
             }
             failure = GampNative.open(System.getProperty("gamp.title", "JavaFX"), size,
-                    Boolean.getBoolean("gamp.fullscreen") || !desktop);
+                    Boolean.getBoolean("gamp.fullscreen") || !desktop && !page);
         } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
             failure = "gamp.geometry is to be WIDTHxHEIGHT, not " + geometry;
         } catch (Throwable t) {

@@ -813,6 +813,11 @@ public class NewYear extends Application {
         List<double[]> goals = new ArrayList<>();
         if (scale == 0) scale = 2.3 / w;
         double middle = (top + bottom) / 2;
+        // Only the near ones are looked at: those that are there are in fields, each with the number of its last one.
+        int across = 48, down = Math.max(1, across * h / Math.max(1, w));
+        double side = Math.max(w * scale / across, 1e-9);
+        int[] last = new int[across * down], before = new int[LIGHTS];
+        Arrays.fill(last, -1);
         for (int i = 0; i < LIGHTS; i++) {
             // Of some places the one that is farthest from all others.
             double[] best = null;
@@ -820,13 +825,29 @@ public class NewYear extends Application {
             for (int k = 0; k < 8 && !ink.isEmpty(); k++) {
                 double[] p = ink.get(random.nextInt(ink.size()));
                 double x = (p[0] + random.nextDouble() - w / 2.0) * scale, y = (middle - p[1] - random.nextDouble()) * scale, near = 1e9;
-                for (double[] g : goals) near = Math.min(near, (g[0] - x) * (g[0] - x) + (g[1] - y) * (g[1] - y));
+                int cx = square(x + w * scale / 2, side, across), cy = square(y + h * scale, 2 * side, down);
+                for (int r = 0; r < Math.max(across, down) && near > most && (r == 0 || near > (r - 1) * side * (r - 1) * side); r++) {
+                    for (int v = Math.max(0, cy - r); v <= Math.min(down - 1, cy + r); v++) {
+                        for (int u = cx - r; u <= cx + r; u += r == 0 || v == cy - r || v == cy + r ? 1 : 2 * r) {
+                            if (u < 0 || u >= across) continue;
+                            for (int n = last[v * across + u]; n >= 0; n = before[n]) {
+                                double[] g = goals.get(n);
+                                near = Math.min(near, (g[0] - x) * (g[0] - x) + (g[1] - y) * (g[1] - y));
+                            }
+                        }
+                    }
+                }
                 if (near > most) { most = near; best = new double[] {x, y}; }
             }
-            goals.add(best != null ? best : new double[2]);
+            if (best == null) best = new double[2];
+            goals.add(best);
+            int at = square(best[1] + h * scale, 2 * side, down) * across + square(best[0] + w * scale / 2, side, across);
+            before[i] = last[at];
+            last[at] = i;
         }
         return goals;
     }
+    static int square(double x, double side, int n) { return Math.max(0, Math.min(n - 1, (int) (x / side))); }
 
     /** Great ones that the lights become while the names go by: a whale, a bird, and a mind */
     static final double GREAT = 15;
@@ -1453,7 +1474,7 @@ public class NewYear extends Application {
         t.hoverProperty().addListener((o, a, on) -> { t.setUnderline(on); t.setFill(on ? Color.WHITE : color); });
         t.setOnMousePressed(e -> { if (t.getOpacity() * t.getParent().getOpacity() > .3) { e.consume(); openPage(to); } });
     }
-    static boolean browsing() { return System.getenv("DISPLAY") != null || System.getenv("WAYLAND_DISPLAY") != null; }
+    static boolean browsing() { return System.getProperty("os.arch").startsWith("wasm") || System.getenv("DISPLAY") != null || System.getenv("WAYLAND_DISPLAY") != null; }
     void openPage(String to) {
         if (!browsing()) return;
         // The browser would be behind it.
