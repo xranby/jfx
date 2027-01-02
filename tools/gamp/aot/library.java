@@ -48,6 +48,11 @@ public static synchronized void loadLibrary(String name, List<String> dependenci
 public static Object getModule(Class<?> c) { return null; }
 public static void addReads(Object a, Object b) {}
 public static void addExports(Object a, String p, Object b) {}
+//// patch javafx/application/Application
+    public static void launch(String... args) {  // (the class that calls this is the one that was started: programs by ftlc have no list of callers)
+        String main = System.getProperty("sun.java.command", "").split(" ")[0];
+        try { launch(Class.forName(main).asSubclass(Application.class), args); } catch (ClassNotFoundException e) { throw new RuntimeException("Error: unable to determine Application class"); }
+    }
 //// patch com/sun/javafx/application/PlatformImpl
 private static void initFXCanvas() {}
 //// reflect com.sun.javafx.scene.control.skin.Utils getResource
