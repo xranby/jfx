@@ -26,13 +26,13 @@ for need in "$main" "$jni/jni.h" "${version:-$gamp/build/release-ftlc/src/Versio
     [ -e "$need" ] || { echo "web.sh: there is no $need"; exit 1; }
 done
 
-# The Java side: what is in web takes the place of Freetype, Pango and the sound card.
+# The Java side: what is in web takes the place of the sound card.
 FTLC_JAVA_PATH=$here/web:$root/tools/gamp/test
 for x in base graphics controls; do FTLC_JAVA_PATH=$FTLC_JAVA_PATH:$m/javafx.$x/src/main/java:$m/javafx.$x/src/main/resources; done
 for x in base/build/gensrc/java graphics/build/gensrc/jsl-decora graphics/build/gensrc/jsl-prism graphics/build/gensrc/antlr \
          graphics/build/classes/java/main/javafx.graphics controls/build/classes/java/main/javafx.controls; do FTLC_JAVA_PATH=$FTLC_JAVA_PATH:$m/javafx.$x; done
 native=$m/javafx.graphics/src/main/native
-natives="$native-glass/monocle/gamp/GampNative.cpp $native-glass/monocle/gamp/CurveText.cpp $here/web/gamp_web.cpp $native-prism-es2/GLContext.c
+natives="$native-glass/monocle/gamp/GampNative.cpp $native-glass/monocle/gamp/CurveText.cpp $native-glass/monocle/gamp/Typecast.cpp $here/web/gamp_web.cpp $native-prism-es2/GLContext.c
     $native-prism-es2/GLFactory.c $native-prism-es2/GLPixelFormat.c $native-prism-es2/monocle/MonocleGLFactory.c"
 export FTLC_JAVA_PATH=$FTLC_JAVA_PATH:$JAVA_BASE FTLC_JAVA_LIBRARY=$here/web/library.java:$here/library.java
 FTLC_JAVA_NATIVE=$(echo $natives | tr ' ' ':'); export FTLC_JAVA_NATIVE

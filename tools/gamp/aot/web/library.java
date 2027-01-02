@@ -1,6 +1,5 @@
-//// reflect com.sun.javafx.font.OutlineFactory getFactory
 //// patch com/sun/javafx/font/PrismFontFactory
-private static String getNativeFactoryName() { return "com.sun.javafx.font.OutlineFactory"; }
+private static String getNativeFactoryName() { return "com.sun.javafx.font.TypecastFactory"; }
 //// javax/sound/sampled/SourceDataLine
 package javax.sound.sampled;
 public class SourceDataLine implements AutoCloseable {

@@ -7,6 +7,7 @@
 //// reflect com.sun.prism.es2.MonocleGLFactory
 //// reflect com.sun.prism.GraphicsPipeline getPipeline getFontFactory
 //// reflect com.sun.prism.shader.* loadShader
+//// reflect com.sun.javafx.font.TypecastFactory getFactory
 //// reflect com.sun.javafx.font.freetype.FTFactory getFactory
 //// reflect com.sun.scenario.effect.impl.prism.PrRenderer createRenderer
 //// reflect com.sun.scenario.effect.impl.prism.Pr* <init>

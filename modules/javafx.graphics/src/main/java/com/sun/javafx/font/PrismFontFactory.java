@@ -67,6 +67,7 @@ public abstract class PrismFontFactory implements FontFactory {
     private static final String CT_FACTORY = "com.sun.javafx.font.coretext.CTFactory";
     private static final String DW_FACTORY = "com.sun.javafx.font.directwrite.DWFactory";
     private static final String FT_FACTORY = "com.sun.javafx.font.freetype.FTFactory";
+    private static final String TYPECAST_FACTORY = "com.sun.javafx.font.TypecastFactory";
 
     /* We need two maps. One to hold pointers to the raw fonts, another
      * to hold pointers to the composite resources. Top level look ups
@@ -153,6 +154,9 @@ public abstract class PrismFontFactory implements FontFactory {
     private static String getNativeFactoryName() {
         if (isWindows) return DW_FACTORY;
         if (isMacOSX || isIOS) return CT_FACTORY;
+        // Typecast2 is in gamp's library.
+        if (isLinux && "Gamp".equals(System.getProperty("monocle.platform")) && "monocle".equals(PlatformUtil.getEmbeddedType())
+                && !"freetype".equals(System.getProperty("gamp.font"))) return TYPECAST_FACTORY;
         if (isLinux || isAndroid) return FT_FACTORY;
         return null;
     }
@@ -190,7 +194,7 @@ public abstract class PrismFontFactory implements FontFactory {
         return theFontFactory;
     }
 
-    private static synchronized PrismFontFactory getFontFactory(String factoryClass) {
+    static synchronized PrismFontFactory getFontFactory(String factoryClass) {
         try {
             Class<?> clazz = Class.forName(factoryClass);
             Method mid = clazz.getMethod("getFactory", (Class[])null);

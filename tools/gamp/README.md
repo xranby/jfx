@@ -2,7 +2,7 @@
 
 OpenJFX 25 with its window, GL ES context, mouse, keys and fingers from
 [gamp](https://github.com/xranby/gamp), which has them from SDL2, and with text drawn by gamp's
-resolution independent NURBS curves. The native libraries are compiled by ftlc, for x86-64 and arm64, on
+resolution independent NURBS curves. Fonts are read by [Typecast2](https://jausoft.com/cgit/typecast2.git/about/), which is in gamp. The native libraries are compiled by ftlc, for x86-64 and arm64, on
 an x86-64 computer.
 
 ## Build
@@ -38,7 +38,9 @@ GBM: a stage that is to cover it needs `setFullScreen(true)` or its size. All wi
 
 A Raspberry Pi with 64-bit Debian 13 needs these packages beside Java 25:
 
-    libsdl2-2.0-0 libgles2 libegl1 libgbm1 libgl1-mesa-dri libfreetype6 libpangoft2-1.0-0 fontconfig
+    libsdl2-2.0-0 libgles2 libegl1 libgbm1 libgl1-mesa-dri fontconfig
+
+and for Arabic, Hebrew, Devanagari and the like, and for `.otf` fonts: `libfreetype6 libpangoft2-1.0-0`.
 
 | property                | what for                                                                      |
 |-------------------------|-------------------------------------------------------------------------------|
@@ -48,11 +50,22 @@ A Raspberry Pi with 64-bit Debian 13 needs these packages beside Java 25:
 | `gamp.pointer`          | `false` hides the mouse pointer, for a touchscreen; so does `GAMP_POINTER=hidden` in the environment |
 | `gamp.title`            | of the window                                                                 |
 | `gamp.dpi`, `gamp.scale`| 96 and 1: what OpenJFX is told of the display                                  |
-| `gamp.text`             | `false` for text by FreeType's bitmaps                                        |
+| `gamp.font`             | `freetype` for fonts by FreeType and text by Pango, and not by Typecast2       |
+| `gamp.text`             | `false` for text by bitmaps                                                   |
 | `gamp.text.samples`     | `2` for less work for the GPU while much text moves, and edges less smooth    |
 | `gamp.text.verbose`     | tells how each glyph is drawn                                                 |
 | `prism.lcdtext`         | is `false` here                                                               |
 | `prism.maxvram`         | is `128m` on arm64                                                            |
+
+## Fonts
+
+Typecast2 reads the outlines of TrueType fonts. The layout of text, with the font's kerning and ligatures, is in Java beside it: see
+`TypecastFactory`. Pango and FreeType are not loaded for that. fontconfig still says which fonts there are, and has FreeType in itself.
+
+They are asked, if they are installed, for what Typecast2 does not have yet: fonts with PostScript outlines (`.otf`), and text whose letters
+change with their neighbours or go from right to left, such as Arabic, Hebrew and Devanagari. Without them such text is set letter by letter.
+
+`test/Widths.java` tells how wide text is in all fonts, to be compared with `-Dgamp.font=freetype`.
 
 ## Input without a desktop
 
@@ -84,7 +97,7 @@ The same as a web page, with gamp for the window, WebGL 2 for the graphics, and 
     python3 -m http.server -d build/gamp/web                                              # http://localhost:8000/NewYear.html
 
 That is one WebAssembly module of 28 MB, 6 MB as a server sends it compressed, with the fonts beside it. It needs a browser with
-JavaScript Promise Integration, such as Chrome or Edge from 137. What takes the place of Freetype, Pango and the sound card is
+JavaScript Promise Integration, such as Chrome or Edge from 137. What takes the place of the sound card is
 in `tools/gamp/aot/web`. Java's `-D` options go after the address: `NewYear.html?intro=false&fps=true`. All threads share one processor, so
-expect about half the pictures a second of the native program. Text is set from left to right, one glyph for a character; there are no files
+expect about half the pictures a second of the native program. Text is set from left to right, letter by letter; there are no files
 but the fonts, no processes, no video, and no live compiling by ftlc in the demo.

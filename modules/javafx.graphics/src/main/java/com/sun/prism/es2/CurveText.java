@@ -44,7 +44,7 @@ import java.util.HashMap;
  * or turns costs the GPU a few triangles more, and the CPU next to nothing, and all that
  * Prism can paint with or clip by works as before.
  *
- * -Dgamp.text=false leaves text to FreeType's bitmaps, and -Dgamp.text.verbose=true tells
+ * -Dgamp.text=false leaves text to bitmaps, and -Dgamp.text.verbose=true tells
  * how each glyph is drawn. -Dgamp.text.samples=2 takes 4 samples of a pixel and not 16, for a GPU
  * that has much moving text to draw.
  */
@@ -237,7 +237,7 @@ final class CurveText {
                 && nDraw(((ES2RTTexture) atlas).getFboID(), atlas.getPhysicalWidth(), atlas.getPhysicalHeight(), jobs, count);
         atlas.unlock();
         if (!drawn && !atlas.isSurfaceLost()) {
-            System.err.println("CurveText: the GPU cannot draw curves, so text is left to FreeType");
+            System.err.println("CurveText: the GPU cannot draw curves, so text is left to bitmaps");
             broken = true;
         }
     }
@@ -312,7 +312,7 @@ final class CurveText {
         int number = nOutline(segments, s, Arrays.copyOf(coordinates, c));
         if (VERBOSE) {
             System.err.println("CurveText: glyph " + code + " of " + resource.getFullName()
-                    + (number < 0 ? " is left to FreeType: its outline crosses itself" : " by curves"));
+                    + (number < 0 ? " is left to a bitmap: its outline crosses itself" : " by curves"));
         }
         return number < 0 ? IMPOSSIBLE : new Outline(number, x0, y0, x1, y1);
     }

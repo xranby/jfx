@@ -57,7 +57,7 @@ if command -v pkg-config >/dev/null; then fonts=$(pkg-config --cflags freetype2 
 library() {
     case $1 in
         glass_monocle_gamp) echo "-std=c++23 -fexceptions $(find $n/native-glass/monocle/gamp -name '*.cpp')
-            -I$GAMP/include -I$GAMP/jaulib/include -idirafter $sys/usr/include/SDL2 -idirafter /usr/include/SDL2 $dist/lib/libgamp_gl.a $dist/lib/libglutess2.a -lSDL2 -lGLESv2" ;;
+            -I$GAMP/include -I$GAMP/jaulib/include -I$GAMP/typecast2/include -idirafter $sys/usr/include/SDL2 -idirafter /usr/include/SDL2 $dist/lib/libgamp_gl.a $dist/lib/libglutess2.a -lSDL2 -lGLESv2" ;;
         prism_es2_monocle)  echo "-DIS_EGLFB $(echo $n/native-prism-es2/*.c $n/native-prism-es2/monocle/*.c)
             -I$n/native-prism-es2 -I$n/native-prism-es2/monocle -lGLESv2" ;;
         prism_common)       echo "$(echo $n/native-prism/*.c)" ;;
