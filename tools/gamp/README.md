@@ -83,7 +83,8 @@ compiles and Java calls. ftlc is found by `-Dftlc=FILE`, the environment variabl
 
 ## Without a JVM
 
-`tools/gamp/aot/build.sh` compiles OpenJFX and an application ahead of time, with nothing but ftlc and its java plugin:
+`tools/gamp/aot/build.sh` compiles OpenJFX and an application ahead of time, with nothing but ftlc and FTLC AOT for
+OpenJDK, which is its plugin `java`:
 
     JAVA_BASE=.../openjdk/src/java.base/share/classes tools/gamp/aot/build.sh NewYear     # or Hello, or a FILE.java
     build/gamp/aot/NewYear
